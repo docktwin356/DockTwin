@@ -55,3 +55,4 @@ details summary { cursor: pointer; font-weight: 600; }
 details p { color: var(--muted); margin: 10px 0 0; }
 footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 14px; text-align: center; }
 footer a { color: var(--muted); }
+ol.steps code, details code { font: 14px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color: #d8ddff; overflow-wrap: anywhere; }

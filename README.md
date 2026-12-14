@@ -52,6 +52,13 @@ Built for MacBook + external monitor setups, portable monitors and touch screens
 curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/install.sh | bash
 ```
 
+**Or with Homebrew**:
+
+```bash
+brew trust --cask docktwin356/tap/docktwin
+brew install --cask docktwin356/tap/docktwin
+```
+
 **Or by hand**: download `DockTwin.zip` from the [latest release](https://github.com/docktwin356/DockTwin/releases/latest), unzip it and drag **DockTwin** to *Applications*.
 DockTwin is free and not notarized by Apple, so the first time macOS may say it can't check it. Open *System Settings → Privacy & Security*, scroll down and click **Open Anyway**.
 
@@ -121,7 +128,7 @@ Everything is in one file: [`Sources/DockTwin.swift`](Sources/DockTwin.swift). P
 
 - One dock per extra display
 - Dock on the left/right edge
-- Homebrew cask (`brew install --cask docktwin`)
+- Homebrew cask in the main Homebrew repository (`brew install --cask docktwin`)
 - Signed and notarized builds
 
 If DockTwin is useful to you, a ⭐ on GitHub helps other people find it.
@@ -136,6 +143,13 @@ If DockTwin is useful to you, a ⭐ on GitHub helps other people find it.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/install.sh | bash
+```
+
+oder mit Homebrew:
+
+```bash
+brew trust --cask docktwin356/tap/docktwin
+brew install --cask docktwin356/tap/docktwin
 ```
 
 oder `DockTwin.zip` aus dem [neuesten Release](https://github.com/docktwin356/DockTwin/releases/latest) laden, entpacken und in *Programme* ziehen. Beim ersten Öffnen ggf. unter *Systemeinstellungen → Datenschutz & Sicherheit* auf **Trotzdem öffnen** klicken.
