@@ -6,7 +6,8 @@
 
 <p align="center">
   <b>Your Mac's Dock. On your second display. Automatically.</b><br>
-  Free · Open source · Native Swift · Liquid Glass · 1 MB download
+  Free · Open source · Native Swift · Liquid Glass · 1 MB download<br>
+  <a href="https://docktwin356.github.io/DockTwin/">docktwin356.github.io/DockTwin</a>
 </p>
 
 <p align="center">
@@ -87,6 +88,8 @@ defaults delete io.github.docktwin356                        # back to defaults
 
 ## FAQ
 
+**How do I show the Dock on both monitors on a Mac?** macOS only shows the Dock on one display at a time; it jumps to whichever screen you push the pointer down on. DockTwin keeps a live copy on your second monitor, so you have a Dock on both screens at once.
+
 **Is it a real second Dock?** It's a twin of your Dock, not a separate one. That's the point: you set things up once, in the real Dock.
 
 **Does it work with three or more displays?** It shows on one extra display, which you pick in the menu. More displays are on the roadmap.
@@ -127,7 +130,7 @@ If DockTwin is useful to you, a ⭐ on GitHub helps other people find it.
 
 ## Deutsch
 
-**DockTwin** zeigt dein Mac-Dock zusätzlich auf deinem zweiten Bildschirm. Es ist eine Live-Kopie: gleiche Apps, gleiche Reihenfolge, gleiche Punkte und Kennzeichen, gleiche Einstellungen, gleiches Glas. Kostenlos, Open Source, für macOS 14 und neuer (Apple Silicon und Intel).
+**DockTwin** zeigt dein Mac-Dock zusätzlich auf deinem zweiten Bildschirm, damit du ein Dock auf beiden Monitoren hast. Es ist eine Live-Kopie: gleiche Apps, gleiche Reihenfolge, gleiche Punkte und Kennzeichen, gleiche Einstellungen, gleiches Glas. Kostenlos, Open Source, für macOS 14 und neuer (Apple Silicon und Intel).
 
 **Installieren:** Im Terminal
 
