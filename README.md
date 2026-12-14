@@ -1,0 +1,138 @@
+<p align="center">
+  <img src="assets/logo-256.png" width="128" alt="DockTwin logo">
+</p>
+
+<h1 align="center">DockTwin</h1>
+
+<p align="center">
+  <b>Your Mac's Dock. On your second display. Automatically.</b><br>
+  Free · Open source · Native Swift · Liquid Glass · 1 MB download
+</p>
+
+<p align="center">
+  <a href="https://github.com/docktwin356/DockTwin/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/docktwin356/DockTwin?label=download&color=2f80ed"></a>
+  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-black">
+  <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-555">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green"></a>
+  <a href="https://github.com/docktwin356/DockTwin/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/docktwin356/DockTwin/total?color=orange"></a>
+</p>
+
+<p align="center">
+  <img src="assets/hero.png" alt="DockTwin on a second display" width="900">
+</p>
+
+macOS shows the Dock on one display at a time. **DockTwin** puts a live twin of it on your other display: same apps, same order, same running dots and badges, same settings, same glass. Add an app to your Dock and it shows up in the twin a second later. No setup, no second list to maintain.
+
+Built for MacBook + external monitor setups, portable monitors and touch screens.
+
+## Features
+
+- **Mirrors your real Dock**: apps, folders, files, separators, running indicators, red badges, minimized windows, trash (empty/full).
+- **Looks like the real thing**: Liquid Glass on macOS 26 and later, measured against the real Dock in light *and* dark mode. Frosted glass on macOS 14 and 15.
+- **Behaves like the real thing**: magnification, name labels, bouncing app launches, right-click menus with window lists, drag files onto apps or the trash.
+- **Follows your Dock settings**: size, magnification, auto-hide, indicators, hidden apps, light/dark/auto.
+- **Gets out of the way**: hides when an app is full screen on that display; slide to the bottom edge to bring it back.
+- **Keeps windows clear**: windows on that display stop above the dock, just like the real one (optional).
+- **Touch friendly**: works great on touch monitors; tap to open, long press for the menu.
+- **Light**: native Swift, no Electron, under 1% CPU when idle.
+- **Private**: no network access, no analytics, no account.
+
+## Install
+
+**One line** (Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/install.sh | bash
+```
+
+**Or by hand**: download `DockTwin.zip` from the [latest release](https://github.com/docktwin356/DockTwin/releases/latest), unzip it and drag **DockTwin** to *Applications*.
+DockTwin is free and not notarized by Apple, so the first time macOS may say it can't check it. Open *System Settings → Privacy & Security*, scroll down and click **Open Anyway**.
+
+Then:
+
+1. A DockTwin icon appears in your menu bar.
+2. Click **Allow Access…** and switch DockTwin on under *Privacy & Security → Accessibility*. This lets DockTwin read your real Dock exactly and pass clicks to it. Without it DockTwin still works, but reads the Dock's settings file instead (no badges, no minimized windows).
+3. Connect a second display. That's it.
+
+> After an update macOS may ask for Accessibility access again. Switch DockTwin off and on in the list.
+
+## Using it
+
+The menu bar icon lets you:
+
+| Menu item | What it does |
+|---|---|
+| Show Dock On | Pick the display. *Automatic* = first display without the menu bar. |
+| Keep Windows Clear of the Dock | Moves windows on that display up so they don't sit under the dock. |
+| Open at Login | Starts DockTwin when you log in. |
+| Hide Menu Bar Icon | Hides the icon. Open DockTwin again to get it back. |
+| Check for Updates… | Opens the latest release. |
+
+Clicks behave like the real Dock: click to open or switch, ⌘-click to show in Finder, ⌥-click to hide others, right-click or long press for the menu.
+
+### Fine-tuning (optional)
+
+```bash
+defaults write io.github.docktwin356 glassStyle clear        # clearer glass (default: regular)
+defaults write io.github.docktwin356 glassTint 0.4           # dark mode tint, 0 = none
+defaults write io.github.docktwin356 glassTintLight 0.35     # light mode tint
+defaults delete io.github.docktwin356                        # back to defaults
+```
+
+## FAQ
+
+**Is it a real second Dock?** It's a twin of your Dock, not a separate one. That's the point: you set things up once, in the real Dock.
+
+**Does it work with three or more displays?** It shows on one extra display, which you pick in the menu. More displays are on the roadmap.
+
+**Why does it need Accessibility access?** To read the real Dock's items (badges, running state, minimized windows), to pass your clicks to it, and to move windows out of the dock area. DockTwin never reads window contents or keystrokes and has no network code.
+
+**Does it slow my Mac down?** No. It sleeps when nothing changes and wakes for animations only.
+
+**How do I uninstall it?**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/uninstall.sh | bash
+```
+
+## Build from source
+
+Needs the Xcode Command Line Tools (`xcode-select --install`) and a macOS 26 SDK.
+
+```bash
+git clone https://github.com/docktwin356/DockTwin.git
+cd DockTwin
+./scripts/build.sh          # -> build/DockTwin.app and build/DockTwin.zip
+open build/DockTwin.app
+```
+
+Everything is in one file: [`Sources/DockTwin.swift`](Sources/DockTwin.swift). Pull requests welcome.
+
+## Roadmap
+
+- One dock per extra display
+- Dock on the left/right edge
+- Homebrew cask (`brew install --cask docktwin`)
+- Signed and notarized builds
+
+If DockTwin is useful to you, a ⭐ on GitHub helps other people find it.
+
+---
+
+## Deutsch
+
+**DockTwin** zeigt dein Mac-Dock zusätzlich auf deinem zweiten Bildschirm. Es ist eine Live-Kopie: gleiche Apps, gleiche Reihenfolge, gleiche Punkte und Kennzeichen, gleiche Einstellungen, gleiches Glas. Kostenlos, Open Source, für macOS 14 und neuer (Apple Silicon und Intel).
+
+**Installieren:** Im Terminal
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/install.sh | bash
+```
+
+oder `DockTwin.zip` aus dem [neuesten Release](https://github.com/docktwin356/DockTwin/releases/latest) laden, entpacken und in *Programme* ziehen. Beim ersten Öffnen ggf. unter *Systemeinstellungen → Datenschutz & Sicherheit* auf **Trotzdem öffnen** klicken.
+
+Danach DockTwin unter *Datenschutz & Sicherheit → Bedienungshilfen* einschalten. Damit wird das Dock exakt kopiert und Klicks verhalten sich wie im echten Dock. Über das Symbol in der Menüleiste wählst du den Bildschirm und schaltest „Beim Anmelden öffnen“ ein. DockTwin übernimmt die Sprache deines Macs (Deutsch oder Englisch).
+
+---
+
+MIT License. DockTwin is not affiliated with Apple. macOS and Dock are trademarks of Apple Inc.
