@@ -25,6 +25,12 @@ macOS shows the Dock on one display at a time. **DockTwin** puts a live twin of 
 
 Built for MacBook + external monitor setups, portable monitors and touch screens.
 
+<p align="center">
+  <img src="assets/demo-before-after.gif" width="300" alt="Before and after: no Dock on the monitor, then DockTwin's Dock appears there">
+  &nbsp;&nbsp;
+  <img src="assets/demo-touch.gif" width="300" alt="DockTwin on a touch monitor: tap to open an app, hold for the menu">
+</p>
+
 ## Features
 
 - **Mirrors your real Dock**: apps, folders, files, separators, running indicators, red badges, minimized windows, trash (empty/full).
