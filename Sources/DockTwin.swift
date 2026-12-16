@@ -477,6 +477,9 @@ final class CPUSampler {
 final class WindowKeeper {
     var seenCount: [Int: Int] = [:]
     var gaveUp: [Int: CGRect] = [:]
+    var last: [Int: CGRect] = [:]        // alle Fenster beim letzten Durchgang, auf allen Bildschirmen
+    var leaveAlone = Set<Int>()          // vom Nutzer selbst dorthin gezogen: in Ruhe lassen (wie das echte Dock)
+    var movedByUs: [Int: Int] = [:]      // gerade von uns verschoben: diese Änderung ist nicht vom Nutzer
 
     /// Gibt zurück, ob auf dem Dock-Bildschirm gerade eine App im Vollbild läuft.
     func tick(displayID: CGDirectDisplayID, screen: NSScreen, reserved: CGFloat, fix doFix: Bool) -> Bool {
@@ -487,6 +490,8 @@ final class WindowKeeper {
         struct W { let pid: pid_t; let num: Int; let b: CGRect }
         var wins: [W] = []
         var fullscreen = false
+        var now: [Int: CGRect] = [:]
+        let buttonsUp = NSEvent.pressedMouseButtons == 0
         for w in list {
             guard (w[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
                   let pid = (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid != me,
@@ -494,26 +499,36 @@ final class WindowKeeper {
                   let bd = w[kCGWindowBounds as String] as? NSDictionary,
                   let b = CGRect(dictionaryRepresentation: bd as CFDictionary) else { continue }
             if let a = (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue, a < 0.05 { continue }
+            now[num] = b
+            if let old = last[num], old != b, movedByUs[num] == nil {
+                let sameSize = abs(old.width - b.width) < 1 && abs(old.height - b.height) < 1
+                // Nur verschoben (Maus oder Touch) oder mit gedrückter Taste in der Größe geändert: Das war der
+                // Nutzer, das Fenster darf über dem Dock liegen. Größe ohne Maus geändert (Zoomen, Kacheln): wieder prüfen.
+                if sameSize || !buttonsUp { leaveAlone.insert(num) } else { leaveAlone.remove(num) }
+            }
             guard db.contains(CGPoint(x: b.midX, y: b.midY)) else { continue }
             if b.insetBy(dx: -1, dy: -1).contains(db) { fullscreen = true; continue }
             wins.append(W(pid: pid, num: num, b: b))
         }
+        last = now
+        leaveAlone = leaveAlone.filter { now[$0] != nil }
+        movedByUs = movedByUs.compactMapValues { $0 > 1 ? $0 - 1 : nil }
         guard doFix, !fullscreen, AXIsProcessTrusted() else { seenCount.removeAll(); return fullscreen }
 
         let menuH = max(0, screen.frame.maxY - screen.visibleFrame.maxY)
         let topY = db.minY + menuH
         let limit = db.maxY - reserved
-        let buttonsUp = NSEvent.pressedMouseButtons == 0
         var seen = Set<Int>()
         for w in wins {
             let b = w.b
-            guard b.width >= 80, b.height >= 50, b.maxY > limit + 1 else { continue }
+            guard b.width >= 80, b.height >= 50, b.maxY > limit + 1, !leaveAlone.contains(w.num) else { continue }
             seen.insert(w.num)
             if let g = gaveUp[w.num], g == b { continue }
             let n = (seenCount[w.num] ?? 0) + 1
             seenCount[w.num] = n
             guard buttonsUp, n >= 2 else { continue }               // nicht während des Ziehens
             let ok = fix(pid: w.pid, bounds: b, topY: topY, limit: limit, displayBottom: db.maxY)
+            if ok { movedByUs[w.num] = 4 }                       // ca. 1 s: unsere eigene Verschiebung abwarten
             if !ok || n >= 6 { gaveUp[w.num] = b }
         }
         seenCount = seenCount.filter { seen.contains($0.key) }

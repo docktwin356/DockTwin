@@ -77,7 +77,7 @@ The menu bar icon lets you:
 | Menu item | What it does |
 |---|---|
 | Show Dock On | Pick the display. *Automatic* = first display without the menu bar. |
-| Keep Windows Clear of the Dock | Moves windows on that display up so they don't sit under the dock. |
+| Keep Windows Clear of the Dock | Moves zoomed, tiled and new windows on that display up so they don't sit under the dock. Windows you drag there yourself stay put. |
 | Open at Login | Starts DockTwin when you log in. |
 | Hide Menu Bar Icon | Hides the icon. Open DockTwin again to get it back. |
 | Check for Updates… | Opens the latest release. |

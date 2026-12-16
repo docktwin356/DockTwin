@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Windows you move yourself now stay where you drop them, even over the dock, like with the real Dock. Only zoomed, tiled and newly opened windows are kept clear of it.
+
 ## 1.0.0 – 2026-12-14
 
 First public release.
