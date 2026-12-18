@@ -14,7 +14,7 @@ import ServiceManagement
 
 // MARK: - Einstellungen
 
-let appVersion            = "1.0.0"
+let appVersion            = "1.1.0"
 let repoURL               = URL(string: "https://github.com/docktwin356/DockTwin")!
 let appDomain             = Bundle.main.bundleIdentifier ?? "io.github.docktwin356"
 let bottomGap: CGFloat    = 4       // Glas-Abstand zum unteren Bildschirmrand
@@ -165,6 +165,40 @@ func setPrivateInt(_ o: AnyObject, _ name: String, _ v: Int) {
 
 func dockPref(_ key: String) -> Any? {
     CFPreferencesCopyAppValue(key as CFString, "com.apple.dock" as CFString)
+}
+
+// MARK: - Einträge aus dem echten Dock entfernen
+
+/// Wo ein Eintrag in den Dock-Einstellungen steht (fest im Dock, rechte Seite oder „zuletzt benutzt“).
+func dockTile(kind: Kind, url: URL?, bundleID bid: String?) -> (key: String, index: Int)? {
+    guard kind == .app || kind == .folder || kind == .file, bid != "com.apple.finder" else { return nil }
+    func path(_ u: URL) -> String { u.isFileURL ? u.standardizedFileURL.path : u.absoluteString }
+    var sameApp: (key: String, index: Int)?
+    for key in ["persistent-apps", "persistent-others", "recent-apps"] {
+        guard let tiles = dockPref(key) as? [Any] else { continue }
+        for (i, t) in tiles.enumerated() {
+            guard let data = (t as? [String: Any])?["tile-data"] as? [String: Any] else { continue }
+            if let d = (data["file-data"] ?? data["url"]) as? [String: Any], let s = d["_CFURLString"] as? String,
+               let u = s.contains("://") ? URL(string: s) : URL(fileURLWithPath: s),
+               let want = url, path(u) == path(want) { return (key, i) }
+            if kind == .app, let b = bid, sameApp == nil, data["bundle-identifier"] as? String == b { sameApp = (key, i) }
+        }
+    }
+    return sameApp
+}
+
+/// Nimmt den Eintrag aus den Dock-Einstellungen. Das echte Dock liest sie erst nach einem Neustart neu.
+func removeDockTile(_ tile: (key: String, index: Int)) -> Bool {
+    let dock = "com.apple.dock" as CFString
+    guard var tiles = dockPref(tile.key) as? [Any], tiles.indices.contains(tile.index) else { return false }
+    tiles.remove(at: tile.index)
+    CFPreferencesSetAppValue(tile.key as CFString, tiles as CFArray, dock)
+    return CFPreferencesAppSynchronize(dock)
+}
+
+/// macOS startet das Dock danach von selbst wieder.
+func restartDock() {
+    NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").forEach { _ = kill($0.processIdentifier, SIGTERM) }
 }
 
 func dockBool(_ key: String, _ def: Bool) -> Bool { (dockPref(key) as? NSNumber)?.boolValue ?? def }
@@ -625,7 +659,7 @@ final class RootView: NSView {
     }
     override func mouseEntered(with event: NSEvent) { ctl?.kick() }
     override func mouseDown(with event: NSEvent) { ctl?.mouseDown(event) }
-    override func mouseDragged(with event: NSEvent) { ctl?.kick() }
+    override func mouseDragged(with event: NSEvent) { ctl?.mouseDragged(event) }
     override func mouseUp(with event: NSEvent) { ctl?.mouseUp(event) }
     override func rightMouseDown(with event: NSEvent) { ctl?.rightMouseDown(event) }
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { ctl?.dragUpdate(sender) ?? [] }
@@ -633,6 +667,60 @@ final class RootView: NSView {
     override func draggingExited(_ sender: NSDraggingInfo?) { ctl?.dragEnd() }
     override func draggingEnded(_ sender: NSDraggingInfo) { ctl?.dragEnd() }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { ctl?.drop(sender) ?? false }
+}
+
+/// Das Symbol, das beim Herausziehen am Zeiger hängt, mit Schild „Entfernen“.
+final class PullGhost: NSPanel {
+    private let icon = CALayer(), tag = CALayer(), text = CATextLayer()
+    private let side: CGFloat
+
+    init(image: CGImage?, side: CGFloat, level: NSWindow.Level, scale: CGFloat) {
+        self.side = side
+        super.init(contentRect: NSRect(x: 0, y: 0, width: max(side, 140), height: side + 34),
+                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        ignoresMouseEvents = true
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        self.level = level
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        let v = NSView(frame: NSRect(origin: .zero, size: frame.size))
+        v.wantsLayer = true
+        contentView = v
+        icon.contents = image
+        icon.contentsGravity = .resizeAspect
+        icon.frame = CGRect(x: (frame.width - side) / 2, y: 0, width: side, height: side)
+        let title = L("Remove", "Entfernen")
+        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let tw = ceil((title as NSString).size(withAttributes: [.font: font]).width) + 22
+        let lh = ceil(font.ascender - font.descender)
+        tag.frame = CGRect(x: (frame.width - tw) / 2, y: side + 6, width: tw, height: 26)
+        tag.backgroundColor = NSColor(white: 0.12, alpha: 0.88).cgColor
+        tag.cornerRadius = 8
+        tag.isHidden = true
+        text.string = title
+        text.font = font
+        text.fontSize = 13
+        text.alignmentMode = .center
+        text.foregroundColor = NSColor.white.cgColor
+        text.contentsScale = max(2, scale)
+        text.frame = CGRect(x: 0, y: (26 - lh) / 2, width: tw, height: lh)
+        tag.addSublayer(text)
+        v.layer?.addSublayer(icon)
+        v.layer?.addSublayer(tag)
+    }
+
+    func move(to pt: NSPoint, removing: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        tag.isHidden = !removing
+        CATransaction.commit()
+        setFrameOrigin(NSPoint(x: pt.x - frame.width / 2, y: pt.y - side / 2))
+        if !isVisible { orderFrontRegardless() }
+    }
 }
 
 final class MenuAction: NSObject {
@@ -682,6 +770,9 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var menuActions: [MenuAction] = []
     var holdTimer: Timer?
     var heldOpened = false
+    var pressPoint = NSPoint.zero
+    var pullID: String?                   // Symbol, das gerade aus dem Dock gezogen wird
+    var pullGhost: PullGhost?
     var isDark = true
     var colorsReady = false
     var trashFull = false
@@ -1021,6 +1112,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func refreshSource() {
         refreshPending = false
+        if pullID != nil && NSEvent.pressedMouseButtons & 1 == 0 { cancelPull() }   // Loslassen verpasst
         CFPreferencesAppSynchronize(appDomain as CFString)
         let force = UserDefaults.standard.string(forKey: "forceAppearance")      // nur zum Testen: light | dark
         let dark = force == "light" ? false : force == "dark" ? true
@@ -1487,14 +1579,14 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let lr = r.offsetBy(dx: -ox, dy: -oy)
                 e.icon.frame = lr
                 let dim: CGFloat = (showHiddenPref && e.hiddenApp) ? 0.5 : 1
-                e.icon.opacity = Float(min(1, e.presence * 1.3) * dim)
+                e.icon.opacity = pullID == e.id ? 0 : Float(min(1, e.presence * 1.3) * dim)
                 e.dark.frame = lr
                 e.darkMask.frame = CGRect(origin: .zero, size: lr.size)
-                e.dark.isHidden = !(pressedID == e.id || now < e.flashUntil)
+                e.dark.isHidden = pullID == e.id || !(pressedID == e.id || now < e.flashUntil)
                 let d: CGFloat = 4
                 e.dot.frame = CGRect(x: cx - d / 2 - ox, y: slabY + 2.5 - oy, width: d, height: d)
-                e.dot.isHidden = !indicatorsPref || !e.running || e.presence < 0.6
-                if e.badge != nil && e.presence > 0.6 {
+                e.dot.isHidden = pullID == e.id || !indicatorsPref || !e.running || e.presence < 0.6
+                if e.badge != nil && e.presence > 0.6 && pullID != e.id {
                     e.badgeBG.isHidden = false
                     let k = ps / base
                     e.badgeBG.setAffineTransform(CGAffineTransform(scaleX: k, y: k))
@@ -1507,7 +1599,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             x += w[i]
         }
-        if let h = hovered, expanded { showLabel(h, ox: ox, oy: oy, sf: sf) } else { labelBG.isHidden = true }
+        if let h = hovered, expanded, pullID == nil { showLabel(h, ox: ox, oy: oy, sf: sf) } else { labelBG.isHidden = true }
         CATransaction.commit()
     }
 
@@ -1542,7 +1634,9 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func mouseDown(_ ev: NSEvent) {
         if ev.modifierFlags.contains(.control) { rightMouseDown(ev); return }
-        pressedID = entry(at: panel.convertPoint(toScreen: ev.locationInWindow))?.id
+        cancelPull()
+        pressPoint = panel.convertPoint(toScreen: ev.locationInWindow)
+        pressedID = entry(at: pressPoint)?.id
         // gedrückt halten öffnet das Menü – wie im echten Dock (und praktisch beim Tippen)
         holdTimer?.invalidate()
         heldOpened = false
@@ -1560,8 +1654,62 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         kick()
     }
 
+    // MARK: Symbol herausziehen = aus dem Dock entfernen
+
+    /// Entfernen geht wie im echten Dock: nicht beim Finder und nicht bei Apps, die nur da sind, weil sie laufen.
+    func removableTile(_ e: Entry) -> (key: String, index: Int)? {
+        guard let t = dockTile(kind: e.kind, url: e.url, bundleID: e.bundleID) else { return nil }
+        return t.key == "recent-apps" && e.running ? nil : t
+    }
+
+    /// Weit genug vom Dock weg oder über dem Papierkorb?
+    func pullRemoves(_ pt: NSPoint) -> Bool {
+        if entry(at: pt)?.kind == .trash { return true }
+        guard let sf = screen?.frame else { return false }
+        return pt.y > slabRect.maxY + renderBase * 0.8 || pt.x < sf.minX || pt.x > sf.maxX
+    }
+
+    func mouseDragged(_ ev: NSEvent) {
+        kick()
+        let pt = panel.convertPoint(toScreen: ev.locationInWindow)
+        if pullID == nil {
+            guard !heldOpened, let id = pressedID, hypot(pt.x - pressPoint.x, pt.y - pressPoint.y) > 10,
+                  let e = entries.first(where: { $0.id == id }), removableTile(e) != nil else { return }
+            holdTimer?.invalidate()
+            pullID = id
+            pullGhost = PullGhost(image: e.bigImage ?? e.restImage, side: max(renderBase, 48),
+                                  level: NSWindow.Level(rawValue: panel.level.rawValue + 1),
+                                  scale: screen?.backingScaleFactor ?? 2)
+        }
+        pullGhost?.move(to: pt, removing: pullRemoves(pt))
+    }
+
+    func cancelPull() {
+        guard pullID != nil || pullGhost != nil else { return }
+        pullID = nil
+        pressedID = nil
+        pullGhost?.orderOut(nil)
+        pullGhost = nil
+        kick()
+    }
+
+    func removeFromDock(_ e: Entry) {
+        guard let tile = removableTile(e) else { return }
+        guard removeDockTile(tile) else { log("Remove from Dock failed: \(e.title)"); return }
+        log("Removed from Dock: \(e.title)")
+        if !e.running { e.target = 0 }                 // läuft die App noch, bleibt sie bis zum Beenden stehen
+        restartDock()
+        kick()
+    }
+
     func mouseUp(_ ev: NSEvent) {
         holdTimer?.invalidate()
+        if let id = pullID {
+            let remove = pullRemoves(panel.convertPoint(toScreen: ev.locationInWindow))
+            cancelPull()
+            if remove, let e = entries.first(where: { $0.id == id }) { removeFromDock(e) }
+            return
+        }
         if heldOpened { heldOpened = false; pressedID = nil; kick(); return }
         let pt = panel.convertPoint(toScreen: ev.locationInWindow)
         let id = pressedID
@@ -1703,6 +1851,10 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 add(L("Open", "Öffnen")) { [weak self] in self?.activate(e) }
                 if let u = e.url { add(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([u]) } }
             }
+        }
+        if removableTile(e) != nil {
+            menu.addItem(.separator())
+            add(L("Remove from Dock", "Aus dem Dock entfernen")) { [weak self] in self?.removeFromDock(e) }
         }
         menuOpen = true
         hovering = true

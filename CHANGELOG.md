@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 – 2026-12-18
 
 - Windows you move yourself now stay where you drop them, even over the dock, like with the real Dock. Only zoomed, tiled and newly opened windows are kept clear of it.
+- Remove items from the Dock on the second display: drag an icon out or onto the Trash, or press and hold and pick Remove from Dock. The real Dock restarts briefly to apply the change.
 
 ## 1.0.0 – 2026-12-14
 

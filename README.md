@@ -36,7 +36,7 @@ Built for MacBook + external monitor setups, portable monitors and touch screens
 
 - **Mirrors your real Dock**: apps, folders, files, separators, running indicators, red badges, minimized windows, trash (empty/full).
 - **Looks like the real thing**: Liquid Glass on macOS 26 and later, measured against the real Dock in light *and* dark mode. Frosted glass on macOS 14 and 15.
-- **Behaves like the real thing**: magnification, name labels, bouncing app launches, right-click menus with window lists, drag files onto apps or the trash.
+- **Behaves like the real thing**: magnification, name labels, bouncing app launches, right-click menus with window lists, drag files onto apps or the trash, drag an icon out to remove it from the Dock.
 - **Follows your Dock settings**: size, magnification, auto-hide, indicators, hidden apps, light/dark/auto.
 - **Gets out of the way**: hides when an app is full screen on that display; slide to the bottom edge to bring it back.
 - **Keeps windows clear**: windows on that display stop above the dock, just like the real one (optional).
