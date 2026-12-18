@@ -14,7 +14,7 @@ import ServiceManagement
 
 // MARK: - Einstellungen
 
-let appVersion            = "1.1.0"
+let appVersion            = "1.2.0"
 let repoURL               = URL(string: "https://github.com/docktwin356/DockTwin")!
 let appDomain             = Bundle.main.bundleIdentifier ?? "io.github.docktwin356"
 let bottomGap: CGFloat    = 4       // Glas-Abstand zum unteren Bildschirmrand
@@ -194,6 +194,66 @@ func removeDockTile(_ tile: (key: String, index: Int)) -> Bool {
     tiles.remove(at: tile.index)
     CFPreferencesSetAppValue(tile.key as CFString, tiles as CFArray, dock)
     return CFPreferencesAppSynchronize(dock)
+}
+
+/// Trägt eine App fest ins Dock ein, wie „Im Dock behalten“. Aus „zuletzt benutzt“ kommt sie dabei heraus.
+func addDockTile(url: URL, bundleID bid: String?, title: String) -> Bool {
+    let dock = "com.apple.dock" as CFString
+    if let t = dockTile(kind: .app, url: url, bundleID: bid) {
+        if t.key == "persistent-apps" { return false }
+        guard removeDockTile(t) else { return false }
+    }
+    var data: [String: Any] = ["file-data": ["_CFURLString": url.absoluteString, "_CFURLStringType": 15] as [String: Any],
+                               "file-label": title]
+    if let b = bid { data["bundle-identifier"] = b }
+    let tiles = (dockPref("persistent-apps") as? [Any] ?? []) + [["tile-data": data, "tile-type": "file-tile"] as [String: Any]]
+    CFPreferencesSetAppValue("persistent-apps" as CFString, tiles as CFArray, dock)
+    return CFPreferencesAppSynchronize(dock)
+}
+
+// MARK: - Papierkorb entleeren
+
+func menuTitleKey(_ s: String) -> String {
+    s.trimmingCharacters(in: CharacterSet(charactersIn: "….").union(.whitespaces)).lowercased()
+}
+
+/// So heißt „Papierkorb entleeren“ im echten Dock, in allen Sprachen. Nur ein Eintrag mit genau diesem Namen wird gedrückt.
+let emptyTrashTitles: Set<String> = {
+    var out: Set<String> = ["empty trash", "papierkorb entleeren"]
+    let res = "/System/Library/CoreServices/Dock.app/Contents/Resources/"
+    for dir in (try? FileManager.default.contentsOfDirectory(atPath: res)) ?? [] where dir.hasSuffix(".lproj") {
+        if let t = NSDictionary(contentsOfFile: res + dir + "/DockMenus.strings")?["EMPTY_TRASH"] as? String {
+            out.insert(menuTitleKey(t))
+        }
+    }
+    if let table = NSDictionary(contentsOfFile: res + "DockMenus.loctable") as? [String: Any] {
+        for case let lang as [String: Any] in table.values {
+            if let t = lang["EMPTY_TRASH"] as? String { out.insert(menuTitleKey(t)) }
+        }
+    }
+    return out
+}()
+
+/// Wählt „Papierkorb entleeren“ im Menü des echten Docks. Die Rückfrage kommt wie gewohnt vom Finder.
+func emptyTrash(_ trash: AXUIElement) -> Bool {
+    let shown = AXUIElementPerformAction(trash, "AXShowMenu" as CFString)
+    guard shown == .success || shown == .cannotComplete else { return false }   // beim zweiten kann das Menü trotzdem offen sein
+    let end = Date().addingTimeInterval(2)
+    while Date() < end {
+        if let menu = (axCopy(trash, kAXChildrenAttribute) as? [AXUIElement])?.first(where: {
+            (axCopy($0, kAXRoleAttribute) as? String) == kAXMenuRole
+        }), let items = axCopy(menu, kAXChildrenAttribute) as? [AXUIElement], !items.isEmpty {
+            let hit = items.first {
+                emptyTrashTitles.contains(menuTitleKey(axCopy($0, kAXTitleAttribute) as? String ?? ""))
+                    && (axCopy($0, kAXEnabledAttribute) as? NSNumber)?.boolValue != false
+            }
+            if let hit = hit, axPress(hit) { return true }
+            AXUIElementPerformAction(menu, kAXCancelAction as CFString)
+            return false
+        }
+        usleep(15_000)
+    }
+    return false
 }
 
 /// macOS startet das Dock danach von selbst wieder.
@@ -541,7 +601,12 @@ final class WindowKeeper {
                 if sameSize || !buttonsUp { leaveAlone.insert(num) } else { leaveAlone.remove(num) }
             }
             guard db.contains(CGPoint(x: b.midX, y: b.midY)) else { continue }
-            if b.insetBy(dx: -1, dy: -1).contains(db) { fullscreen = true; continue }
+            if b.insetBy(dx: -1, dy: -1).contains(db) {
+                // Beim Wechsel zwischen Hell und Dunkel legt ein Systemhelfer (AquaAppearanceHelper) kurz ein Fenster
+                // über den ganzen Bildschirm. Vollbild können nur richtige Apps.
+                if let owner = NSRunningApplication(processIdentifier: pid), owner.activationPolicy != .regular { continue }
+                fullscreen = true; continue
+            }
             wins.append(W(pid: pid, num: num, b: b))
         }
         last = now
@@ -1702,6 +1767,31 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         kick()
     }
 
+    /// Läuft nur oder steht unter „zuletzt benutzt“: lässt sich fest ins Dock legen.
+    func canKeepInDock(_ e: Entry) -> Bool {
+        guard e.kind == .app, e.url != nil, e.bundleID != "com.apple.finder" else { return false }
+        return dockTile(kind: e.kind, url: e.url, bundleID: e.bundleID)?.key != "persistent-apps"
+    }
+
+    func keepInDock(_ e: Entry) {
+        guard canKeepInDock(e), let u = e.url else { return }
+        guard addDockTile(url: u, bundleID: e.bundleID, title: e.title) else { log("Keep in Dock failed: \(e.title)"); return }
+        log("Kept in Dock: \(e.title)")
+        restartDock()
+        kick()
+    }
+
+    func emptyTrashFromMenu(_ e: Entry) {
+        guard let ax = e.ax else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ok = emptyTrash(ax)
+            DispatchQueue.main.async {
+                log(ok ? "Empty Trash chosen" : "Empty Trash failed, opening the Trash instead")
+                if !ok { NSWorkspace.shared.open(trashURL) }
+            }
+        }
+    }
+
     func mouseUp(_ ev: NSEvent) {
         holdTimer?.invalidate()
         if let id = pullID {
@@ -1825,6 +1915,10 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         case .trash:
             add(L("Open", "Öffnen")) { NSWorkspace.shared.open(trashURL) }
+            if e.ax != nil {                                // geht nur über das echte Dock (Bedienungshilfen)
+                menu.addItem(.separator())
+                add(L("Empty Trash", "Papierkorb entleeren")) { [weak self] in self?.emptyTrashFromMenu(e) }.isEnabled = trashIsFull()
+            }
         case .minimized:
             add(L("Open", "Öffnen")) { [weak self] in self?.activate(e) }
         case .folder, .file:
@@ -1852,8 +1946,10 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if let u = e.url { add(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([u]) } }
             }
         }
-        if removableTile(e) != nil {
-            menu.addItem(.separator())
+        let keep = canKeepInDock(e), removable = removableTile(e) != nil
+        if keep || removable { menu.addItem(.separator()) }
+        if keep { add(L("Keep in Dock", "Im Dock behalten")) { [weak self] in self?.keepInDock(e) } }
+        if removable {
             add(L("Remove from Dock", "Aus dem Dock entfernen")) { [weak self] in self?.removeFromDock(e) }
         }
         menuOpen = true
