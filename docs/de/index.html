@@ -3,142 +3,228 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DockTwin – Mac-Dock auf dem zweiten Bildschirm (kostenlos)</title>
-<meta name="description" content="Kostenlose Open-Source-App für den Mac: eine Live-Kopie deines Docks auf dem zweiten Bildschirm, mit Liquid Glass, Hell-/Dunkelmodus und Touch.">
-<meta name="keywords" content="mac dock zweiter bildschirm, dock auf beiden bildschirmen mac, macos dock externer monitor, macbook dock zweiter monitor, zweites dock mac, dock touch monitor mac, docktwin">
+<title>DockTwin – Das Mac-Dock auf dem zweiten Bildschirm (kostenlos)</title>
+<meta name="description" content="Kostenlose Mac-App, die eine Live-Kopie deines Docks auf dem zweiten Bildschirm zeigt. Gleiche Apps, gleiches Aussehen, auch für Touchscreens. Open Source, ab macOS 14.">
 <link rel="canonical" href="https://docktwin356.github.io/DockTwin/de/">
 <link rel="alternate" hreflang="en" href="https://docktwin356.github.io/DockTwin/">
 <link rel="alternate" hreflang="de" href="https://docktwin356.github.io/DockTwin/de/">
 <link rel="alternate" hreflang="x-default" href="https://docktwin356.github.io/DockTwin/">
 <link rel="icon" type="image/png" href="../img/favicon-64.png">
 <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
-<meta name="theme-color" content="#0b0d1a">
+<meta name="theme-color" content="#eef7fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1236" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DockTwin">
-<meta property="og:title" content="DockTwin – Dein Mac-Dock auf dem zweiten Bildschirm">
-<meta property="og:description" content="Kostenlose Open-Source-Kopie des macOS-Docks für deinen zweiten Bildschirm. Gleiche Apps, gleiches Glas, auch für Touch-Monitore.">
-<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="DockTwin – Dein Mac-Dock auf beiden Bildschirmen">
+<meta property="og:description" content="Kostenlose Open-Source-App, die eine Live-Kopie des Mac-Docks auf deinem zweiten Bildschirm zeigt. Auch für Touchscreens.">
 <meta property="og:url" content="https://docktwin356.github.io/DockTwin/de/">
 <meta property="og:image" content="https://docktwin356.github.io/DockTwin/img/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DockTwin – Dein Mac-Dock auf dem zweiten Bildschirm">
-<meta name="twitter:description" content="Kostenlose Open-Source-Kopie des macOS-Docks für deinen zweiten Bildschirm.">
-<meta name="twitter:image" content="https://docktwin356.github.io/DockTwin/img/social-preview.png">
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../style.css?v=5">
+<script src="../demo.js?v=5" defer></script>
 <script type="application/ld+json">
 {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "DockTwin",
-  "description": "Eine Live-Kopie des macOS-Docks auf dem zweiten Bildschirm, mit den gleichen Apps, Liquid Glass, Vergrößerung, Hell- und Dunkelmodus und Unterstützung für Touch-Monitore.", "inLanguage": "de",
-  "operatingSystem": "macOS 14 oder neuer",
-  "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "1.1.0",
-  "url": "https://docktwin356.github.io/DockTwin/de/",
-  "downloadUrl": "https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip",
-  "image": "https://docktwin356.github.io/DockTwin/img/hero.png",
-  "screenshot": "https://docktwin356.github.io/DockTwin/img/hero.png",
-  "license": "https://opensource.org/licenses/MIT",
-  "isAccessibleForFree": true,
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
-  "sameAs": ["https://github.com/docktwin356/DockTwin", "https://www.instagram.com/dock_twin_356/"]
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "DockTwin",
+ "description": "Kostenlose Mac-App, die eine Live-Kopie deines Docks auf dem zweiten Bildschirm zeigt. Gleiche Apps, gleiches Aussehen, auch für Touchscreens. Open Source, ab macOS 14.",
+ "operatingSystem": "macOS 14 or later",
+ "applicationCategory": "UtilitiesApplication",
+ "softwareVersion": "1.1.0",
+ "url": "https://docktwin356.github.io/DockTwin/de/",
+ "downloadUrl": "https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip",
+ "image": "https://docktwin356.github.io/DockTwin/img/social-preview.png",
+ "screenshot": "https://docktwin356.github.io/DockTwin/img/docktwin-recording.jpg",
+ "license": "https://opensource.org/licenses/MIT",
+ "isAccessibleForFree": true,
+ "inLanguage": [
+  "en",
+  "de"
+ ],
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "USD"
+ },
+ "sameAs": [
+  "https://github.com/docktwin356/DockTwin",
+  "https://www.instagram.com/dock_twin_356/"
+ ]
 }
 </script>
 <script type="application/ld+json">
 {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "inLanguage": "de",
-  "mainEntity": [
-    {"@type": "Question", "name": "Wie zeige ich das Dock auf beiden Monitoren am Mac an?",
-     "acceptedAnswer": {"@type": "Answer", "text": "macOS zeigt das Dock immer nur auf einem Bildschirm. Mit DockTwin bekommst du eine Live-Kopie deines Docks auf dem zweiten Bildschirm, also ein Dock auf beiden Bildschirmen gleichzeitig."}},
-    {"@type": "Question", "name": "Kann macOS das Dock auf zwei Bildschirmen gleichzeitig zeigen?",
-     "acceptedAnswer": {"@type": "Answer", "text": "Von sich aus nicht: Das echte Dock wandert nur auf den Bildschirm, auf dem du den Zeiger an den unteren Rand schiebst. DockTwin fügt auf dem anderen Bildschirm eine zweite, immer sichtbare Kopie hinzu."}},
-    {"@type": "Question", "name": "Ist DockTwin kostenlos?",
-     "acceptedAnswer": {"@type": "Answer", "text": "Ja. DockTwin ist kostenlos und Open Source (MIT-Lizenz), ohne Konto, ohne Werbung und ohne Analyse."}},
-    {"@type": "Question", "name": "Funktioniert DockTwin mit Touchscreens?",
-     "acceptedAnswer": {"@type": "Answer", "text": "Ja. Auf einem Touch-Monitor öffnest du eine App per Tippen, langes Drücken zeigt das Menü."}},
-    {"@type": "Question", "name": "Welche Macs und macOS-Versionen werden unterstützt?",
-     "acceptedAnswer": {"@type": "Answer", "text": "macOS 14 Sonoma und neuer, auf Macs mit Apple Silicon und Intel. Ab macOS 26 nutzt DockTwin Liquid Glass wie das echte Dock."}}
-  ]
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "Wie zeige ich das Dock auf beiden Monitoren am Mac an?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "macOS zeigt das Dock immer nur auf einem Bildschirm. Mit DockTwin bekommst du eine Live-Kopie deines Docks auf dem zweiten Bildschirm, also ein Dock auf beiden gleichzeitig."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Kann macOS das Dock auf zwei Bildschirmen gleichzeitig zeigen?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Von sich aus nicht. Das echte Dock wandert nur auf den Bildschirm, auf dem du den Zeiger an den unteren Rand schiebst. DockTwin fügt auf dem anderen Bildschirm eine zweite Kopie hinzu."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Ist DockTwin kostenlos?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Ja. Es ist kostenlos und Open Source (MIT-Lizenz), ohne Konto, ohne Werbung und ohne Analyse."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Funktioniert es mit Touchscreens?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Ja. Auf einem Touch-Monitor öffnest du eine App mit einem Tippen, Halten zeigt das Menü."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Auf welchen Macs läuft es?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Auf Macs mit Apple Silicon oder Intel, ab macOS 14 Sonoma. Ab macOS 26 nutzt es Liquid Glass wie das echte Dock."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Geht es mit drei oder mehr Bildschirmen?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "DockTwin zeigt sich auf einem zusätzlichen Bildschirm, und du wählst aus, auf welchem. Es sitzt am unteren Rand. Ein Dock pro Bildschirm und Docks links oder rechts sind geplant."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Was passiert, wenn ich eine App aus der Kopie entferne?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Sie verschwindet auch aus deinem echten Dock, weil beide dieselbe Liste zeigen. Das echte Dock startet dafür kurz neu. Die App selbst bleibt installiert."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Warum braucht es die Bedienungshilfen?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Um die Einträge deines echten Docks zu lesen, deine Klicks weiterzugeben und Fenster vom Dock fernzuhalten. Es liest nie Fensterinhalte oder Tastatureingaben."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Wie aktualisiere ich es?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "DockTwin aktualisiert sich nicht von selbst. Wähle im Menüleisten-Symbol „Nach Updates suchen“ oder führe den Installationsbefehl noch einmal aus. Reagiert das Dock danach nicht mehr, schalte DockTwin unter Bedienungshilfen einmal aus und wieder ein."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Wie deinstalliere ich es?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "DockTwin beenden und in den Papierkorb legen, oder im Terminal curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/uninstall.sh | bash ausführen."
+   }
+  }
+ ]
 }
 </script>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="./"><img src="../img/logo-256.png" alt="" width="32" height="32">DockTwin</a>
-    <nav><a href="#funktionen">Funktionen</a><a href="#installieren">Installieren</a><a href="#fragen">Fragen</a><a href="../" hreflang="en" lang="en">English</a><a href="https://github.com/docktwin356/DockTwin">GitHub</a></nav>
+    <a class="brand" href="./"><img src="../img/logo-256.png" alt="" width="34" height="34">DockTwin</a>
+    <nav><a href="#app">Die App</a><a href="#installieren">Installieren</a><a href="#fragen">Fragen</a><a href="../" hreflang="en" lang="en">English</a></nav>
   </header>
 
   <main>
-    <div class="hero">
-      <img class="logo" src="../img/logo-256.png" alt="DockTwin App-Symbol" width="112" height="112">
-      <h1>Dein Mac-Dock auf dem zweiten Bildschirm</h1>
-      <p class="lead">macOS zeigt das Dock immer nur auf einem Bildschirm. DockTwin legt eine Live-Kopie auf deinen anderen Bildschirm: gleiche Apps, gleiche Reihenfolge, gleiche Punkte und Kennzeichen, gleiches Liquid Glass. Kostenlos und Open Source.</p>
-      <div class="buttons">
-        <a class="btn primary" href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Für Mac laden</a>
-        <a class="btn ghost" href="https://github.com/docktwin356/DockTwin">Auf GitHub ansehen</a>
-      </div>
-      <p class="small">Version 1.1.0 · macOS 14 oder neuer · Apple Silicon und Intel · etwa 1,4 MB</p>
-      <div class="install">
-        <code>curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/install.sh | bash</code>
-        <button type="button" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent); this.textContent='Kopiert'">Kopieren</button>
+    <div class="open">
+      <h1>Dein Mac-Dock auf beiden Bildschirmen</h1>
+      <div>
+        <p>macOS hat nur ein Dock, und das springt auf den Bildschirm, auf dem du den Zeiger nach unten schiebst. DockTwin zeigt eine Live-Kopie auf deinem zweiten Monitor. So ist es immer da, wo du gerade bist.</p>
+        <div class="get"><a class="button" href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Für Mac laden</a><small>Kostenlos und Open Source.<br>Ab macOS 14, 1,4 MB.</small></div>
       </div>
     </div>
 
-    <div class="demos">
-      <figure><img src="../img/demo-before-after.gif" alt="Vorher: kein Dock auf dem externen Monitor. Nachher: DockTwin zeigt das Dock auch dort." width="300" height="534" loading="lazy"><figcaption>Vorher und nachher</figcaption></figure>
-      <figure><img src="../img/demo-touch.gif" alt="DockTwin auf einem Touch-Monitor: Tippen öffnet die App, Halten zeigt das Menü" width="300" height="534" loading="lazy"><figcaption>Auf einem Touch-Monitor</figcaption></figure>
+    <div class="stage" role="group" aria-label="Zum Ausprobieren: ein Monitor und ein MacBook mit Dock">
+      <figure class="device monitor"><div class="screen"><svg class="hills" viewBox="0 0 480 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 182C60 165 90 160 125 162 200 165 260 200 355 202 410 203 450 190 480 181V300H0Z" fill="var(--hill-1)"/><path d="M0 196C90 205 150 230 270 230 360 230 420 210 480 202V300H0Z" fill="var(--hill-2)"/><path d="M0 252C120 262 250 245 340 235 400 229 440 229 480 230V300H0Z" fill="var(--hill-3)"/><path d="M0 282C100 268 190 263 270 263 350 263 420 266 480 272V300H0Z" fill="var(--hill-4)"/></svg></div><div class="foot"></div><figcaption>Dein zweiter Monitor</figcaption></figure>
+      <figure class="device laptop"><div class="screen"><svg class="hills" viewBox="0 0 480 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 182C60 165 90 160 125 162 200 165 260 200 355 202 410 203 450 190 480 181V300H0Z" fill="var(--hill-1)"/><path d="M0 196C90 205 150 230 270 230 360 230 420 210 480 202V300H0Z" fill="var(--hill-2)"/><path d="M0 252C120 262 250 245 340 235 400 229 440 229 480 230V300H0Z" fill="var(--hill-3)"/><path d="M0 282C100 268 190 263 270 263 350 263 420 266 480 272V300H0Z" fill="var(--hill-4)"/></svg></div><div class="base"></div><figcaption>Dein MacBook</figcaption></figure>
+    </div>
+    <div class="controls">
+      <button class="switch" type="button" role="switch" aria-checked="false"><i></i>DockTwin</button>
+      <p class="hint" aria-live="polite"></p>
     </div>
 
-    <div class="shot"><img src="../img/hero.png" alt="DockTwin zeigt das macOS-Dock auf einem zweiten Bildschirm neben einem MacBook" width="1800" height="940" loading="lazy"></div>
-
-    <section id="funktionen">
-      <h2>Alles, was dein Dock kann, auf dem anderen Bildschirm</h2>
-      <div class="grid">
-        <div class="card"><h3>Kopiert dein echtes Dock</h3><p>Apps, Ordner, Dateien, Trennlinien, Punkte für laufende Apps, rote Kennzeichen, minimierte Fenster und den Papierkorb. Neue Apps im Dock erscheinen eine Sekunde später auch in der Kopie.</p></div>
-        <div class="card"><h3>Sieht aus wie das Original</h3><p>Liquid Glass ab macOS 26, abgestimmt auf das echte Dock im Hell- und Dunkelmodus. Mattglas unter macOS 14 und 15.</p></div>
-        <div class="card"><h3>Verhält sich wie das Original</h3><p>Vergrößerung, Namen, hüpfende Symbole beim Start, Rechtsklick-Menüs mit Fensterliste, Dateien auf Apps oder den Papierkorb ziehen.</p></div>
-        <div class="card"><h3>Übernimmt deine Einstellungen</h3><p>Größe, Vergrößerung, automatisches Ausblenden, Anzeigen, ausgeblendete Apps sowie Hell, Dunkel oder Automatisch kommen vom echten Dock.</p></div>
-        <div class="card"><h3>Für Touch gemacht</h3><p>Funktioniert auch auf Touch-Monitoren: Tippen öffnet, langes Drücken zeigt das Menü.</p></div>
-        <div class="card"><h3>Leicht und privat</h3><p>Natives Swift, kein Electron, unter 1 % CPU im Leerlauf. Kein Internetzugriff, keine Analyse, kein Konto.</p></div>
-      </div>
+    <section class="part real" id="app">
+      <h2>Die Kopie kann, was das Original kann</h2>
+      <figure>
+        <video src="../img/docktwin-recording.mp4" poster="../img/docktwin-recording.jpg" width="1280" height="1004" autoplay muted loop playsinline controls preload="metadata" aria-label="Bildschirmaufnahme von DockTwin: Der Zeiger fährt über das Dock, öffnet Notizen und hält Musik für das Menü gedrückt"></video>
+        <figcaption>Bildschirmaufnahme von DockTwin mit Beispiel-Apps. Die Notiz im Fenster ist gestellt.</figcaption>
+      </figure>
+      <dl class="what">
+        <dt>Gleiche Apps, gleiche Reihenfolge</dt><dd>Ordner, Dateien, Kennzeichen, Punkte für laufende Apps, minimierte Fenster und der Papierkorb sind alle da. Änderst du dein Dock, zieht die Kopie etwa eine Sekunde später nach.</dd>
+        <dt>Apps auf beiden Seiten entfernen</dt><dd>Zieh das Symbol heraus, oder halte es gedrückt und wähle „Aus dem Dock entfernen“. Es verschwindet aus beiden Docks. Neu in Version 1.1.</dd>
+        <dt>Klicks wie gewohnt</dt><dd>Ein Rechtsklick zeigt die offenen Fenster, ⌘-Klick zeigt die App im Finder, und Dateien kannst du auf Apps oder den Papierkorb ziehen.</dd>
+        <dt>Gut mit dem Finger</dt><dd>Auf einem Touch-Monitor öffnest du Apps mit einem Tippen. Halten zeigt das Menü.</dd>
+        <dt>Sieht aus wie dein Dock</dt><dd>Liquid Glass ab macOS 26, Mattglas unter macOS 14 und 15. Größe, Vergrößerung, automatisches Ausblenden und Dunkelmodus kommen aus deinen eigenen Einstellungen.</dd>
+        <dt>Bleibt aus dem Weg</dt><dd>Im Vollbild blendet es sich aus, und neue oder gezoomte Fenster landen nicht darunter.</dd>
+        <dt>Behält alles für sich</dt><dd>DockTwin hat keinen Netzwerk-Code, keine Analyse und kein Konto. Es ist eine kleine native Swift-App.</dd>
+      </dl>
     </section>
 
-    <section id="installieren">
-      <h2>In einer Minute installiert</h2>
+    <section class="part" id="installieren">
+      <h2>In wenigen Minuten eingerichtet</h2>
       <ol class="steps">
-        <li><b>Laden</b>, DockTwin.zip entpacken und DockTwin in <b>Programme</b> ziehen. Oder den Befehl oben ins Terminal einfügen, oder Homebrew nutzen: <code>brew trust --cask docktwin356/tap/docktwin &amp;&amp; brew install --cask docktwin356/tap/docktwin</code></li>
-        <li>Beim ersten Öffnen meldet macOS vielleicht, dass die App nicht geprüft werden kann. Dann unter <b>Systemeinstellungen → Datenschutz &amp; Sicherheit</b> auf <b>Trotzdem öffnen</b> klicken.</li>
-        <li>Im Menüleisten-Symbol auf <b>Zugriff erlauben …</b> klicken und DockTwin unter <b>Bedienungshilfen</b> einschalten, damit es dein Dock lesen und Klicks weitergeben kann.</li>
-        <li>Zweiten Bildschirm anschließen. Fertig.</li>
+        <li><div><h3>DockTwin holen</h3><p><a href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">DockTwin.zip laden</a>, entpacken und DockTwin in <b>Programme</b> ziehen. Wenn du lieber das Terminal nutzt, erledigt das einer dieser Befehle:</p>
+          <div class="ways"><div><p>Installationsskript, öffnet DockTwin danach</p><div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/install.sh | bash</code><button type="button" data-copy>Kopieren</button></div></div><div><p>Homebrew</p><div class="cmd"><code>brew trust --cask docktwin356/tap/docktwin &amp;&amp; brew install --cask docktwin356/tap/docktwin</code><button type="button" data-copy>Kopieren</button></div></div></div></div></li>
+        <li><div><h3>Öffnen erlauben</h3><p>DockTwin ist nicht von Apple notarisiert, deshalb hält macOS den ersten Start vielleicht an. Öffne <b>Systemeinstellungen → Datenschutz &amp; Sicherheit</b> und klicke auf <b>Trotzdem öffnen</b>.</p></div></li>
+        <li><div><h3>Bedienungshilfen freigeben</h3><p>Klicke im DockTwin-Symbol in der Menüleiste auf <b>Bedienungshilfen erlauben …</b> und schalte DockTwin in der Liste ein. Damit kann es dein Dock lesen und deine Klicks weitergeben.</p></div></li>
+        <li><div><h3>Zweiten Bildschirm anschließen</h3><p>Das Dock erscheint dort von selbst. Bei mehreren zusätzlichen Bildschirmen wählst du den richtigen im Menüleisten-Symbol aus.</p></div></li>
       </ol>
     </section>
 
-    <section id="fragen">
-      <h2>Fragen</h2>
-      <details open><summary>Wie zeige ich das Dock auf beiden Monitoren am Mac an?</summary><p>macOS zeigt das Dock immer nur auf einem Bildschirm. Mit DockTwin bekommst du eine Live-Kopie deines Docks auf dem zweiten Bildschirm, also ein Dock auf beiden Bildschirmen gleichzeitig.</p></details>
-      <details><summary>Kann macOS das Dock auf zwei Bildschirmen gleichzeitig zeigen?</summary><p>Von sich aus nicht: Das echte Dock wandert nur auf den Bildschirm, auf dem du den Zeiger an den unteren Rand schiebst. DockTwin fügt auf dem anderen Bildschirm eine zweite, immer sichtbare Kopie hinzu.</p></details>
-      <details><summary>Ist DockTwin kostenlos?</summary><p>Ja. Kostenlos und Open Source (MIT-Lizenz), ohne Konto, ohne Werbung und ohne Analyse.</p></details>
-      <details><summary>Funktioniert es mit Touchscreens?</summary><p>Ja. Auf einem Touch-Monitor öffnest du eine App per Tippen, langes Drücken zeigt das Menü.</p></details>
-      <details><summary>Welche Macs und macOS-Versionen werden unterstützt?</summary><p>macOS 14 Sonoma und neuer, auf Macs mit Apple Silicon und Intel. Ab macOS 26 nutzt DockTwin Liquid Glass wie das echte Dock.</p></details>
-      <details><summary>Warum braucht DockTwin die Bedienungshilfen?</summary><p>Um die Einträge deines echten Docks zu lesen (Kennzeichen, laufende Apps, minimierte Fenster), um deine Klicks weiterzugeben und Fenster vom Dock fernzuhalten. Es liest nie Fensterinhalte oder Tastatureingaben und hat keinen Netzwerk-Code.</p></details>
-      <details><summary>Wie deinstalliere ich es?</summary><p>DockTwin beenden und in den Papierkorb legen, oder im Terminal <code>curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/uninstall.sh | bash</code> ausführen.</p></details>
+    <section class="part reels">
+      <div><h2>Kurze Videos</h2><p>DockTwin am MacBook und am Touch-Monitor, mit Ton auf Instagram bei <a href="https://www.instagram.com/dock_twin_356/">@dock_twin_356</a> (auf Englisch).</p></div>
+      <a href="https://www.instagram.com/dock_twin_356/reel/DhF2LRVvWRs/"><img src="../img/reel-touch.jpg" alt="" width="540" height="960" loading="lazy">Ein Dock zum Anfassen</a>
+      <a href="https://www.instagram.com/dock_twin_356/reel/DhF2k9uPCYF/"><img src="../img/reel-which-screen.jpg" alt="" width="540" height="960" loading="lazy">Auf welchem Bildschirm ist es?</a>
+      <a href="https://www.instagram.com/dock_twin_356/reel/DhF2unnvPSn/"><img src="../img/reel-big-screen.jpg" alt="" width="540" height="960" loading="lazy">App dazu, beide ziehen mit</a>
     </section>
-    <section>
-      <h2>DockTwin auf Instagram</h2>
-      <p>Kurze Videos, die DockTwin am MacBook und am Touch-Monitor zeigen, auf <a href="https://www.instagram.com/dock_twin_356/">@dock_twin_356</a>:</p>
-      <p><a href="https://www.instagram.com/dock_twin_356/reel/Dg78857tWMX/">Reel 1</a> · <a href="https://www.instagram.com/dock_twin_356/reel/Dg782dsNkjV/">Reel 2</a> · <a href="https://www.instagram.com/dock_twin_356/reel/Dg78zE-tK8M/">Reel 3</a> · <a href="https://www.instagram.com/dock_twin_356/reel/Dg78we7tTy6/">Reel 4</a> · <a href="https://www.instagram.com/dock_twin_356/reel/Dg78uaqNxTD/">Reel 5</a> · <a href="https://www.instagram.com/dock_twin_356/reel/Dg77PTTt2bN/">Reel 6</a></p>
+
+    <section class="part ask" id="fragen">
+      <h2>Fragen</h2>
+      <div>
+        <details open><summary>Wie zeige ich das Dock auf beiden Monitoren am Mac an?</summary><p>macOS zeigt das Dock immer nur auf einem Bildschirm. Mit DockTwin bekommst du eine Live-Kopie deines Docks auf dem zweiten Bildschirm, also ein Dock auf beiden gleichzeitig.</p></details>
+        <details><summary>Kann macOS das Dock auf zwei Bildschirmen gleichzeitig zeigen?</summary><p>Von sich aus nicht. Das echte Dock wandert nur auf den Bildschirm, auf dem du den Zeiger an den unteren Rand schiebst. DockTwin fügt auf dem anderen Bildschirm eine zweite Kopie hinzu.</p></details>
+        <details><summary>Ist DockTwin kostenlos?</summary><p>Ja. Es ist kostenlos und Open Source (MIT-Lizenz), ohne Konto, ohne Werbung und ohne Analyse.</p></details>
+        <details><summary>Funktioniert es mit Touchscreens?</summary><p>Ja. Auf einem Touch-Monitor öffnest du eine App mit einem Tippen, Halten zeigt das Menü.</p></details>
+        <details><summary>Auf welchen Macs läuft es?</summary><p>Auf Macs mit Apple Silicon oder Intel, ab macOS 14 Sonoma. Ab macOS 26 nutzt es Liquid Glass wie das echte Dock.</p></details>
+        <details><summary>Geht es mit drei oder mehr Bildschirmen?</summary><p>DockTwin zeigt sich auf einem zusätzlichen Bildschirm, und du wählst aus, auf welchem. Es sitzt am unteren Rand. Ein Dock pro Bildschirm und Docks links oder rechts sind geplant.</p></details>
+        <details><summary>Was passiert, wenn ich eine App aus der Kopie entferne?</summary><p>Sie verschwindet auch aus deinem echten Dock, weil beide dieselbe Liste zeigen. Das echte Dock startet dafür kurz neu. Die App selbst bleibt installiert.</p></details>
+        <details><summary>Warum braucht es die Bedienungshilfen?</summary><p>Um die Einträge deines echten Docks zu lesen, deine Klicks weiterzugeben und Fenster vom Dock fernzuhalten. Es liest nie Fensterinhalte oder Tastatureingaben.</p></details>
+        <details><summary>Wie aktualisiere ich es?</summary><p>DockTwin aktualisiert sich nicht von selbst. Wähle im Menüleisten-Symbol „Nach Updates suchen“ oder führe den Installationsbefehl noch einmal aus. Reagiert das Dock danach nicht mehr, schalte DockTwin unter Bedienungshilfen einmal aus und wieder ein.</p></details>
+        <details><summary>Wie deinstalliere ich es?</summary><p>DockTwin beenden und in den Papierkorb legen, oder im Terminal <code>curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/uninstall.sh | bash</code> ausführen.</p></details>
+      </div>
     </section>
   </main>
-
-  <footer>
-    DockTwin ist kostenlos und Open Source (MIT) · <a href="https://github.com/docktwin356/DockTwin">Quellcode auf GitHub</a> · <a href="https://www.instagram.com/dock_twin_356/">Instagram</a> · <a href="../" hreflang="en" lang="en">English</a><br>
-    Keine Verbindung zu Apple. Mac, macOS und Dock sind Marken von Apple Inc.
-  </footer>
 </div>
+
+<footer>
+  <svg class="hills" viewBox="0 160 480 140" preserveAspectRatio="none" aria-hidden="true"><path d="M0 182C60 165 90 160 125 162 200 165 260 200 355 202 410 203 450 190 480 181V300H0Z" fill="var(--hill-1)"/><path d="M0 196C90 205 150 230 270 230 360 230 420 210 480 202V300H0Z" fill="var(--hill-2)"/><path d="M0 252C120 262 250 245 340 235 400 229 440 229 480 230V300H0Z" fill="var(--hill-3)"/><path d="M0 282C100 268 190 263 270 263 350 263 420 266 480 272V300H0Z" fill="var(--hill-4)"/></svg>
+  <nav class="slab"><a href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Laden</a><a href="https://github.com/docktwin356/DockTwin">GitHub</a><a href="https://github.com/docktwin356/DockTwin/releases">Neuigkeiten</a><a href="https://www.instagram.com/dock_twin_356/">Instagram</a><a href="../" hreflang="en" lang="en">English</a></nav>
+  <p>DockTwin 1.1.0 ist kostenlos und Open Source (MIT-Lizenz). Stimme und Musik in den Instagram-Videos sind mit elevenlabs.io gemacht. Keine Verbindung zu Apple. Mac, macOS und Dock sind Marken von Apple Inc.</p>
+</footer>
 </body>
 </html>
