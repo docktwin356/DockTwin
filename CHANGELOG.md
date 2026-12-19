@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 – 2026-12-19
+
+- The real Dock stays where it is: pushing the pointer to the bottom of the display with the copy no longer pulls the Dock over. Can be turned off in the menu. Needs Accessibility access.
+- If the real Dock is on that display anyway, the copy moves to another display, so the two never overlap.
+- The copy now has the size the real Dock would have on that display. Before, it was too small if you never changed the Dock size.
+- Activity Monitor's CPU history icon uses the real Dock's colors in light mode.
+
 ## 1.2.0 – 2026-12-18
 
 - Empty the Trash from the second display: right-click it (or press and hold) and pick Empty Trash. The Finder asks first, as usual. Needs Accessibility access.

@@ -14,15 +14,19 @@ import ServiceManagement
 
 // MARK: - Einstellungen
 
-let appVersion            = "1.2.0"
+let appVersion            = "1.3.0"
 let repoURL               = URL(string: "https://github.com/docktwin356/DockTwin")!
 let appDomain             = Bundle.main.bundleIdentifier ?? "io.github.docktwin356"
-let bottomGap: CGFloat    = 4       // Glas-Abstand zum unteren Bildschirmrand
-let iconGap: CGFloat      = 2       // Abstand zwischen Symbolen
-let sepSlot: CGFloat      = 18      // Breite eines Trennstrichs samt Rand
-let endPad: CGFloat       = 6       // Innenrand links/rechts im Glas
-let iconLift: CGFloat     = 8       // Symbol-Unterkante über Glas-Unterkante (Platz für den Punkt)
-let iconTopPad: CGFloat   = 6       // Glas-Oberkante über Symbol-Oberkante
+// Maße wie das echte Dock, dort gemessen am 19.12.2026 (Symbolgröße 43 und 56): alles wächst mit der Symbolgröße.
+let defaultTile: CGFloat  = 64      // so groß ist das echte Dock, solange niemand die Größe verstellt hat
+let bottomGap: CGFloat    = 5       // Glas-Abstand zum unteren Bildschirmrand
+let iconGapK: CGFloat     = 0.05    // Abstand zwischen Symbolen
+let sepSlotK: CGFloat     = 0.4725  // Breite eines Trennstrichs samt Rand
+let endPadK: CGFloat      = 0.105   // Innenrand links/rechts im Glas
+let iconLiftK: CGFloat    = 0.17    // Symbol-Unterkante über Glas-Unterkante (Platz für den Punkt)
+let iconTopPadK: CGFloat  = 0.17    // Glas-Oberkante über Symbol-Oberkante
+let edgeStop: CGFloat     = 3       // so weit vor dem unteren Rand hält der Zeiger an (siehe EdgeGuard)
+let edgeReach: CGFloat    = 3.5     // ab hier gilt der Zeiger als „am unteren Rand“
 let labelSpace: CGFloat   = 48      // Platz über dem Symbol für das Namensschild
 let magnifySlots: CGFloat = 3.0     // Reichweite der Vergrößerung in Symbolbreiten
 let bouncePeriod: Double  = 0.62    // Dauer eines Hüpfers
@@ -507,14 +511,17 @@ func minimizedIcon(_ appIcon: NSImage?, px: Int, dark: Bool) -> CGImage? {
 
 // Aktivitätsanzeige als „CPU-Verlauf“ im Dock (wie das echte Dock sie zeigt): schwarzes Feld,
 // pro Messung eine Säule, unten rot = System, darüber grün = Benutzer.
-func cpuHistoryIcon(_ samples: [CPUSampler.Sample], slots: Int, px: Int) -> CGImage? {
+func cpuHistoryIcon(_ samples: [CPUSampler.Sample], slots: Int, px: Int, dark: Bool) -> CGImage? {
     drawIcon(px: px) { s in
         let inset = (s * 0.06).rounded()            // Feld ist größer als normale Symbole (wie im echten Dock)
         let box = NSRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
         NSColor.black.setFill()
         box.fill()
-        let green = NSColor(srgbRed: 116 / 255, green: 204 / 255, blue: 124 / 255, alpha: 1)
-        let red = NSColor(srgbRed: 244 / 255, green: 100 / 255, blue: 84 / 255, alpha: 1)
+        // Hell: am echten Dock gemessen (19.12.2026). Dunkel: bisherige Werte.
+        let green = dark ? NSColor(srgbRed: 116 / 255, green: 204 / 255, blue: 124 / 255, alpha: 1)
+                         : NSColor(srgbRed: 53 / 255, green: 199 / 255, blue: 89 / 255, alpha: 1)
+        let red = dark ? NSColor(srgbRed: 244 / 255, green: 100 / 255, blue: 84 / 255, alpha: 1)
+                       : NSColor(srgbRed: 255 / 255, green: 56 / 255, blue: 60 / 255, alpha: 1)
         let w = box.width / CGFloat(slots)
         let first = slots - samples.count
         for (i, v) in samples.enumerated() {
@@ -567,6 +574,80 @@ final class CPUSampler {
 }
 
 // MARK: - Fenster aus dem Dock-Bereich heraushalten, Vollbild erkennen
+
+/// macOS schiebt das Dock auf den Bildschirm, an dessen unteren Rand man den Zeiger drückt.
+/// Dieser Wächter hält den Zeiger auf dem Bildschirm mit der Kopie kurz vor dem Rand an, so bleibt das echte Dock,
+/// wo es ist. Er läuft in einem eigenen Thread, damit die Maus nie auf die App warten muss.
+final class EdgeGuard {
+    private let lock = NSLock()
+    private var area: CGRect?                             // geschützter Bildschirm (oben-links-Koordinaten)
+    private var below: [CGRect] = []                      // Bildschirme, die unten anschließen: dort bleibt der Weg frei
+    private var tap: CFMachPort?
+
+    /// nil = nicht schützen
+    func protect(_ id: CGDirectDisplayID?) {
+        var a: CGRect?, under: [CGRect] = []
+        if let id = id {
+            let b = CGDisplayBounds(id); a = b
+            var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
+            CGGetActiveDisplayList(16, &ids, &n)
+            under = ids.prefix(Int(n)).filter { $0 != id }.map { CGDisplayBounds($0) }
+                .filter { abs($0.minY - b.maxY) < 2 && $0.maxX > b.minX && $0.minX < b.maxX }
+        }
+        lock.lock(); area = a; below = under; lock.unlock()
+        if a != nil && tap == nil && AXIsProcessTrusted() { start() }
+    }
+
+    private func stopPoint(_ p: CGPoint) -> CGPoint? {
+        lock.lock(); defer { lock.unlock() }
+        guard let a = area, p.x >= a.minX, p.x < a.maxX, p.y > a.maxY - edgeStop, p.y <= a.maxY + 1,
+              !below.contains(where: { p.x >= $0.minX && p.x < $0.maxX }) else { return nil }
+        return CGPoint(x: p.x, y: a.maxY - edgeStop)
+    }
+
+    private func start() {
+        let types: [CGEventType] = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << CGEventMask($1.rawValue)) }
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        guard let t = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                        eventsOfInterest: mask, callback: { _, type, ev, info in
+            let g = Unmanaged<EdgeGuard>.fromOpaque(info!).takeUnretainedValue()
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let t = g.tap { CGEvent.tapEnable(tap: t, enable: true) }
+            } else if let q = g.stopPoint(ev.location) {
+                ev.location = q
+            }
+            return Unmanaged.passUnretained(ev)
+        }, userInfo: me) else { return }
+        tap = t
+        let th = Thread {
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
+            CGEvent.tapEnable(tap: t, enable: true)
+            CFRunLoopRun()
+        }
+        th.qualityOfService = .userInteractive
+        th.start()
+        log("Guarding the bottom edge: the real Dock stays on its display")
+    }
+}
+
+/// Auf welchem Bildschirm steht das echte Dock gerade?
+func realDockDisplay() -> CGDirectDisplayID? {
+    guard AXIsProcessTrusted(),
+          let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return nil }
+    let app = AXUIElementCreateApplication(dock.processIdentifier)
+    AXUIElementSetMessagingTimeout(app, 0.5)
+    guard let kids = axCopy(app, kAXChildrenAttribute) as? [AXUIElement],
+          let list = kids.first(where: { (axCopy($0, kAXRoleAttribute) as? String) == kAXListRole }),
+          let p = axPoint(list, kAXPositionAttribute), let z = axSize(list, kAXSizeAttribute), z.width > 0 else { return nil }
+    // ausgeblendet liegt es knapp unter dem Rand: den Punkt etwas nach oben nehmen
+    let c = CGPoint(x: p.x + z.width / 2, y: p.y + z.height / 2)
+    for up in [CGFloat(0), z.height, 2 * z.height] {
+        var id: CGDirectDisplayID = 0, n: UInt32 = 0
+        if CGGetDisplaysWithPoint(CGPoint(x: c.x, y: c.y - up), 1, &id, &n) == .success, n > 0 { return id }
+    }
+    return nil
+}
 
 final class WindowKeeper {
     var seenCount: [Int: Int] = [:]
@@ -853,6 +934,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let labelText = CATextLayer()
     var labelFor: String?
     let keeper = WindowKeeper()
+    let edge = EdgeGuard()
     var refreshPending = false
     var lastMode = ""
     var timers: [Timer] = []
@@ -1005,6 +1087,11 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             on: d.object(forKey: "keepWindowsClear") as? Bool ?? true) {
             d.set(!(d.object(forKey: "keepWindowsClear") as? Bool ?? true), forKey: "keepWindowsClear")
         }
+        add(L("Keep the Real Dock on Its Display", "Echtes Dock auf seinem Bildschirm halten"),
+            on: d.object(forKey: "keepDockInPlace") as? Bool ?? true) { [weak self] in
+            d.set(!(d.object(forKey: "keepDockInPlace") as? Bool ?? true), forKey: "keepDockInPlace")
+            self?.refreshSource()
+        }
         add(L("Open at Login", "Beim Anmelden öffnen"), on: SMAppService.mainApp.status == .enabled) { [weak self] in
             self?.setLoginItem(SMAppService.mainApp.status != .enabled)
         }
@@ -1117,7 +1204,17 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func updateScreen() {
-        if let (s, id) = chooseScreen() {
+        var found = chooseScreen()
+        // Steht das echte Dock trotzdem gerade auf diesem Bildschirm, weicht die Kopie auf den anderen aus:
+        // so gibt es auf beiden eines, und nie zwei übereinander.
+        let bottom = (dockPref("orientation") as? String ?? "bottom") == "bottom"
+        let real = realDockDisplay()
+        edge.protect(bottom && real != nil && real != found?.1 && (UserDefaults.standard.object(forKey: "keepDockInPlace") as? Bool ?? true) ? found?.1 : nil)
+        if bottom, let r = real, r == found?.1,
+           let o = NSScreen.screens.first(where: { s in
+               displayID(of: s).map { $0 != r && CGDisplayMirrorsDisplay($0) == kCGNullDirectDisplay } ?? false }),
+           let id = displayID(of: o) { found = (o, id) }
+        if let (s, id) = found {
             if id != displayID { log("Display: \(s.localizedName)") }
             screen = s; displayID = id
             if let cs = s.colorSpace?.cgColorSpace {
@@ -1192,7 +1289,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateScreen()
         applyGlassSettings()
         CFPreferencesAppSynchronize("com.apple.dock" as CFString)
-        let tile = CGFloat((dockPref("tilesize") as? NSNumber)?.doubleValue ?? 48)
+        let tile = CGFloat((dockPref("tilesize") as? NSNumber)?.doubleValue ?? Double(defaultTile))
         let mag = dockBool("magnification", false)
         let large = CGFloat((dockPref("largesize") as? NSNumber)?.doubleValue ?? Double(tile * 1.6))
         let ah = dockBool("autohide", false)
@@ -1325,7 +1422,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func updateBadge(_ e: Entry) {
         guard let b = e.badge else { e.badgeBG.isHidden = true; return }
-        let h = round(baseTile * 0.36)
+        let h = round(renderBase * 0.375)
         let font = NSFont.systemFont(ofSize: h * 0.64, weight: .semibold)
         let tw = ceil((b as NSString).size(withAttributes: [.font: font]).width)
         let w = max(h, tw + h * 0.55)
@@ -1361,8 +1458,8 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if isCal {
             make = { calendarIcon(px: $0) }
         } else if isCPU {
-            let samples = cpu.samples, slots = cpu.slots
-            make = { cpuHistoryIcon(samples, slots: slots, px: $0) }
+            let samples = cpu.samples, slots = cpu.slots, dark = isDark
+            make = { cpuHistoryIcon(samples, slots: slots, px: $0, dark: dark) }
         } else if e.kind == .trash {
             // durchsichtiger Glas-Papierkorb wie im echten Dock (macOS 26), sonst das alte Symbol
             let core = "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/"
@@ -1409,7 +1506,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard link?.isPaused == true, let sf = screen?.frame, slabRect.width > 0 else { return }
         let m = NSEvent.mouseLocation
         if fullyHidden {
-            if m.y <= sf.minY + 1.5 && m.x >= sf.minX && m.x < sf.maxX { kick() }   // unterer Rand
+            if m.y <= sf.minY + edgeReach && m.x >= sf.minX && m.x < sf.maxX { kick() }   // unterer Rand
             else { edgeSince = nil }
         } else if inZone(m) {
             kick()
@@ -1451,7 +1548,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Ein-/Ausblenden (Vollbild oder „automatisch ausblenden“ im echten Dock)
         if autohide {
-            let atEdge = m.y <= sf.minY + 1.5 && m.x >= sf.minX && m.x < sf.maxX
+            let atEdge = m.y <= sf.minY + edgeReach && m.x >= sf.minX && m.x < sf.maxX
             if hovering || dragPoint != nil || menuOpen || pressedID != nil {
                 revealTarget = 1; leaveSince = nil; edgeSince = nil
             } else if atEdge {
@@ -1526,7 +1623,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !expanded && !animating && !flashing && !waitingToHide { l.isPaused = true }
     }
 
-    func slot(_ e: Entry, _ size: CGFloat) -> CGFloat { e.kind == .separator ? sepSlot : size + iconGap }
+    func slot(_ e: Entry, _ size: CGFloat) -> CGFloat { e.kind == .separator ? sepSlotK * renderBase : size + iconGapK * renderBase }
 
     func layoutAndDraw(expanded: Bool, now: CFTimeInterval) {
         guard let scr = screen else { return }
@@ -1537,17 +1634,18 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var base = baseTile
         let iconCount = entries.filter { $0.kind != .separator }.reduce(CGFloat(0)) { $0 + $1.presence }
         let sepCount = entries.filter { $0.kind == .separator }.reduce(CGFloat(0)) { $0 + $1.presence }
-        let avail = sf.width - 24
-        if iconCount > 0, 2 * endPad + iconCount * (base + iconGap) + sepCount * sepSlot > avail {
-            base = max(16, (avail - 2 * endPad - sepCount * sepSlot) / iconCount - iconGap)
-        }
+        let avail = sf.width * 0.96 - 13                  // so breit wird das echte Dock höchstens (gemessen)
+        let units = 2 * endPadK + iconCount * (1 + iconGapK) + sepCount * sepSlotK
+        if iconCount > 0, units * base > avail { base = max(16, avail / units) }
         let large = magnifyOn ? max(base, largeSize) : base
         if abs(base - renderBase) > 0.01 {                // Ruhegröße geändert → Symbole passend neu zeichnen
             renderBase = base
-            for e in entries { _ = renderIcon(e) }
+            for e in entries { _ = renderIcon(e); updateBadge(e) }
         }
+        let iconGap = iconGapK * base, endPad = endPadK * base
+        let iconLift = iconLiftK * base, iconTopPad = iconTopPadK * base
         let scale = scr.backingScaleFactor
-        let slabH = base + iconLift + iconTopPad
+        let slabH = round(base + iconLift + iconTopPad)
         restSlabH = slabH
         let hideDY = (1 - reveal) * (bottomGap + slabH + 14)
         let slabY = sf.minY + bottomGap - hideDY
@@ -1573,7 +1671,15 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             sizes[i] = s
             w[i] = slot(e, s) * e.presence
         }
-        let W = 2 * endPad + w.reduce(0, +)
+        var W = 2 * endPad + w.reduce(0, +)
+        if W > sf.width - 8, W > U {                      // vergrößert breiter als der Bildschirm: weniger vergrößern
+            let k = max(0, (sf.width - 8 - U) / (W - U))
+            for i in 0..<n {
+                sizes[i] = base + (sizes[i] - base) * k
+                w[i] = slot(entries[i], sizes[i]) * entries[i].presence
+            }
+            W = 2 * endPad + w.reduce(0, +)
+        }
 
         // Verankerung: der Punkt unter dem Zeiger bleibt unter dem Zeiger
         var M0 = U0 - (W - U) / 2
@@ -1619,7 +1725,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             e.size = s; e.slotX = x; e.slotW = w[i]
             let cx = x + w[i] / 2
             if e.kind == .separator {
-                e.line.frame = CGRect(x: round(cx) - ox, y: slabY + 9 - oy, width: 1, height: slabH - 18)
+                e.line.frame = CGRect(x: round(cx) - ox, y: slabY + round(base * 0.18) - oy, width: 1, height: slabH - 2 * round(base * 0.18))
                 e.line.opacity = Float(e.presence)
             } else {
                 let ps = s * e.presence
@@ -1649,7 +1755,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 e.darkMask.frame = CGRect(origin: .zero, size: lr.size)
                 e.dark.isHidden = pullID == e.id || !(pressedID == e.id || now < e.flashUntil)
                 let d: CGFloat = 4
-                e.dot.frame = CGRect(x: cx - d / 2 - ox, y: slabY + 2.5 - oy, width: d, height: d)
+                e.dot.frame = CGRect(x: cx - d / 2 - ox, y: slabY + round(base * 0.07) - oy, width: d, height: d)
                 e.dot.isHidden = pullID == e.id || !indicatorsPref || !e.running || e.presence < 0.6
                 if e.badge != nil && e.presence > 0.6 && pullID != e.id {
                     e.badgeBG.isHidden = false

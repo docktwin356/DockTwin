@@ -39,6 +39,7 @@ Built for MacBook + external monitor setups, portable monitors and touch screens
 - **Behaves like the real thing**: magnification, name labels, bouncing app launches, right-click menus with window lists, drag files onto apps or the trash, drag an icon out to remove it from the Dock, right-click to keep an app in the Dock or empty the Trash.
 - **Follows your Dock settings**: size, magnification, auto-hide, indicators, hidden apps, light/dark/auto.
 - **Gets out of the way**: hides when an app is full screen on that display; slide to the bottom edge to bring it back.
+- **Keeps the Dock in place**: pushing the pointer to the bottom of that display no longer pulls the real Dock over (optional).
 - **Keeps windows clear**: windows on that display stop above the dock, just like the real one (optional).
 - **Touch friendly**: works great on touch monitors; tap to open, long press for the menu.
 - **Light**: native Swift, no Electron, under 1% CPU when idle.
@@ -78,6 +79,7 @@ The menu bar icon lets you:
 |---|---|
 | Show Dock On | Pick the display. *Automatic* = first display without the menu bar. |
 | Keep Windows Clear of the Dock | Moves zoomed, tiled and new windows on that display up so they don't sit under the dock. Windows you drag there yourself stay put. |
+| Keep the Real Dock on Its Display | Stops the pointer just above the bottom edge of that display, so macOS doesn't move the Dock over. On by default, needs Accessibility access. |
 | Open at Login | Starts DockTwin when you log in. |
 | Hide Menu Bar Icon | Hides the icon. Open DockTwin again to get it back. |
 | Check for Updates… | Opens the latest release. |
@@ -95,13 +97,13 @@ defaults delete io.github.docktwin356                        # back to defaults
 
 ## FAQ
 
-**How do I show the Dock on both monitors on a Mac?** macOS only shows the Dock on one display at a time; it jumps to whichever screen you push the pointer down on. DockTwin keeps a live copy on your second monitor, so you have a Dock on both screens at once.
+**How do I show the Dock on both monitors on a Mac?** macOS only shows the Dock on one display at a time; it jumps to whichever screen you push the pointer down on. DockTwin keeps a live copy on your second monitor, so you have a Dock on both screens at once. Since 1.3.0 it also keeps the real Dock from jumping.
 
 **Is it a real second Dock?** It's a twin of your Dock, not a separate one. That's the point: you set things up once, in the real Dock.
 
 **Does it work with three or more displays?** It shows on one extra display, which you pick in the menu. More displays are on the roadmap.
 
-**Why does it need Accessibility access?** To read the real Dock's items (badges, running state, minimized windows), to pass your clicks to it, and to move windows out of the dock area. DockTwin never reads window contents or keystrokes and has no network code.
+**Why does it need Accessibility access?** To read the real Dock's items (badges, running state, minimized windows), to pass your clicks to it, to move windows out of the dock area, and to stop the pointer just above the bottom edge so the Dock doesn't jump. DockTwin never reads window contents or keystrokes and has no network code.
 
 **Does it slow my Mac down?** No. It sleeps when nothing changes and wakes for animations only.
 
