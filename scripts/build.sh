@@ -10,7 +10,7 @@ BUILD="$ROOT/build"
 APP="$BUILD/DockTwin.app"
 MIN="14.0"
 
-rm -rf "$APP" "$BUILD/DockTwin.zip" "$BUILD/obj"
+rm -rf "$APP" "$BUILD/DockTwin.zip" "$BUILD/DockTwin.zip.sha256" "$BUILD/obj"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$BUILD/obj"
 
 for ARCH in arm64 x86_64; do
@@ -55,5 +55,5 @@ codesign --verify --verbose=1 "$APP"
 
 ( cd "$BUILD" && ditto -c -k --keepParent DockTwin.app DockTwin.zip )
 rm -rf "$BUILD/obj"
-shasum -a 256 "$BUILD/DockTwin.zip"
+( cd "$BUILD" && shasum -a 256 DockTwin.zip > DockTwin.zip.sha256 && cat DockTwin.zip.sha256 )
 echo "Built DockTwin $VERSION -> $APP"
