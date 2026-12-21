@@ -11,10 +11,11 @@ import AppKit
 import QuartzCore
 import ApplicationServices
 import ServiceManagement
+import Carbon.HIToolbox
 
 // MARK: - Einstellungen
 
-let appVersion            = "1.3.1"
+let appVersion            = "1.4.0"
 let repoURL               = URL(string: "https://github.com/docktwin356/DockTwin")!
 let appDomain             = Bundle.main.bundleIdentifier ?? "io.github.docktwin356"
 // Maße wie das echte Dock, dort gemessen am 19.12.2026 (Symbolgröße 43 und 56): alles wächst mit der Symbolgröße.
@@ -892,8 +893,132 @@ final class MenuAction: NSObject {
 
 // MARK: - Steuerung
 
+// A compact secondary panel shares the primary controller's icon cache and actions.
+final class MirrorButton: NSButton {
+    var entry: Entry?
+    weak var owner: DockController?
+    override func mouseDown(with event: NSEvent) {
+        if let item = entry { owner?.activate(item, mods: event.modifierFlags) }
+    }
+}
+
+func mirrorTargets(_ ids: [UInt32], real: UInt32?, selected: UInt32?, all: Bool) -> [UInt32] {
+    guard ids.count > 1 else { return [] }
+    let occupied = real.flatMap { ids.contains($0) ? $0 : nil } ?? ids[0]
+    let available = ids.filter { $0 != occupied }
+    if all { return available }
+    if let id = selected, available.contains(id) { return [id] }
+    return Array(available.prefix(1))
+}
+
 final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var panel: DockPanel!
+    var compactPanels: [UInt32: NSPanel] = [:]
+    var compactKeys: [UInt32: String] = [:]
+    var compactScreens: [(NSScreen, UInt32)] = []
+    var paused = false
+    var hotKey: EventHotKeyRef?
+    var previousCount = 0
+
+    func toggleVisibility() {
+        paused.toggle()
+        refreshSource()
+    }
+
+    func displayMenu(_ menu: NSMenu) {
+        let d = UserDefaults.standard
+        for s in NSScreen.screens {
+            guard let id = displayID(of: s), let key = uuid(id) else { continue }
+            let item = NSMenuItem(title: s.localizedName + " (\(id))", action: nil, keyEquivalent: "")
+            let sub = NSMenu()
+            item.submenu = sub
+            menu.addItem(item)
+            func option(_ title: String, _ pref: String, _ value: Int) {
+                let name = pref + key
+                let a = MenuAction { [weak self] in d.set(value, forKey: name); self?.refreshSource() }
+                statusActions.append(a)
+                let i = NSMenuItem(title: title, action: #selector(MenuAction.run), keyEquivalent: "")
+                i.target = a
+                i.state = d.integer(forKey: name) == value ? .on : .off
+                sub.addItem(i)
+            }
+            option(L("Bottom", "Unten"), "edge.", 0)
+            option(L("Left", "Links"), "edge.", 1)
+            option(L("Right", "Rechts"), "edge.", 2)
+            sub.addItem(.separator())
+            option(L("Match Dock size", "Größe wie im Dock"), "size.", 0)
+            for size in [32, 48, 64, 80] { option("\(size) pt", "size.", size) }
+        }
+    }
+
+    func compactRefresh() {
+        let d = UserDefaults.standard
+        let live = entries.filter { $0.target > 0 && $0.kind != .separator }
+        let ids = Set(compactScreens.map { $0.1 })
+        for id in Array(compactPanels.keys) where !ids.contains(id) || live.isEmpty {
+            compactPanels.removeValue(forKey: id)?.orderOut(nil)
+            compactKeys[id] = nil
+        }
+        guard !live.isEmpty else { return }
+        for (s,id) in compactScreens {
+            let key = uuid(id) ?? ""
+            let side = d.integer(forKey: "edge." + key)
+            let size = d.integer(forKey: "size." + key)
+            let f = s.visibleFrame
+            let length = side == 0 ? f.width : f.height
+            let slot = min(CGFloat([32,48,64,80].contains(size) ? size : Int((dockPref("tilesize") as? NSNumber)?.intValue ?? 64)) + 4, floor((length - 20) / CGFloat(live.count)))
+            guard slot > 0 else { continue }
+            let total = slot * CGFloat(live.count) + 12
+            let frame = side == 0
+                ? NSRect(x: f.midX - total/2, y: f.minY + 4, width: total, height: slot + 12)
+                : NSRect(x: side == 1 ? f.minX + 4 : f.maxX - slot - 16, y: f.midY - total/2, width: slot + 12, height: total)
+            let signature = "\(frame)-\(side)" + live.map { $0.id + $0.renderedKey + ($0.badge ?? "") + String($0.running) }.joined(separator: "|")
+            if compactKeys[id] == signature { continue }
+            compactKeys[id] = signature
+            let win = compactPanels[id] ?? NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            compactPanels[id] = win
+            win.isOpaque = false
+            win.backgroundColor = .clear
+            win.hidesOnDeactivate = false
+            win.level = panel.level
+            win.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+            win.setFrame(frame, display: false)
+            let bg = NSVisualEffectView(frame: NSRect(origin: .zero, size: frame.size))
+            bg.state = .active
+            bg.material = .hudWindow
+            bg.wantsLayer = true
+            bg.layer?.cornerRadius = min(18, slot/3)
+            bg.layer?.masksToBounds = true
+            win.contentView = bg
+            for (i,e) in live.enumerated() {
+                let pos = CGFloat(i) * slot + 6
+                let button = MirrorButton(frame: NSRect(x: side == 0 ? pos : 6, y: side == 0 ? 6 : total - pos - slot, width: slot, height: slot))
+                button.entry = e
+                button.owner = self
+                button.isBordered = false
+                button.title = ""
+                button.toolTip = e.title
+                button.setAccessibilityLabel(e.title)
+                button.imageScaling = .scaleProportionallyUpOrDown
+                if let image = e.bigImage ?? e.restImage {
+                    button.image = NSImage(cgImage: image, size: NSSize(width: slot, height: slot))
+                }
+                bg.addSubview(button)
+                if let text = e.badge, !text.isEmpty {
+                    let badge = NSTextField(labelWithString: text)
+                    badge.font = .boldSystemFont(ofSize: max(9, slot * 0.21))
+                    badge.textColor = .white
+                    badge.backgroundColor = .systemRed
+                    badge.drawsBackground = true
+                    badge.sizeToFit()
+                    badge.setFrameOrigin(NSPoint(x: button.frame.maxX - badge.frame.width, y: button.frame.maxY - badge.frame.height))
+                    bg.addSubview(badge)
+                }
+            }
+            win.orderFrontRegardless()
+        }
+    }
+
     let root = RootView()
     let glass = makeGlass()
     let overlay = OverlayView()
@@ -1028,6 +1153,13 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                            userInfo: nil, repeats: true))
 
         setupStatusItem()
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+            controller.toggleVisibility()
+            return noErr
+        }, 1, [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))], nil, nil)
+        let result = RegisterEventHotKey(UInt32(kVK_ANSI_D), UInt32(controlKey | optionKey | cmdKey),
+            EventHotKeyID(signature: 0x4454574E, id: 1), GetApplicationEventTarget(), 0, &hotKey)
+        if result != noErr { log("Shortcut unavailable") }
         welcomeIfNeeded()
         refreshSource()
         layoutAndDraw(expanded: false, now: CACurrentMediaTime())
@@ -1076,11 +1208,26 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !AXIsProcessTrusted() {
             add(L("⚠︎ Allow Accessibility Access…", "⚠︎ Bedienungshilfen erlauben …")) { [weak self] in self?.openAccessibilitySettings() }
         }
-        if screen == nil {
+        if NSScreen.screens.count < 2 {
             add(L("Connect a second display to see the dock", "Schließe einen zweiten Bildschirm an"), nil)
         }
         menu.addItem(.separator())
 
+        add((paused ? L("Show Docks", "Docks anzeigen") : L("Hide Docks", "Docks ausblenden")) + (hotKey == nil ? "" : "   ⌃⌥⌘D")) { [weak self] in self?.toggleVisibility() }
+        add(L("Show on all extra displays", "Auf allen weiteren Bildschirmen"), on: d.bool(forKey: "allDisplays")) { [weak self] in
+            d.set(!d.bool(forKey: "allDisplays"), forKey: "allDisplays"); self?.refreshSource()
+        }
+        add(L("Show when a display connects", "Beim Anschließen wieder einblenden"), on: d.bool(forKey: "resumeConnected")) {
+            d.set(!d.bool(forKey: "resumeConnected"), forKey: "resumeConnected")
+        }
+        let prefs = NSMenuItem(title: L("Size and position", "Größe und Position"), action: nil, keyEquivalent: "")
+        let settings = NSMenu()
+        displayMenu(settings)
+        prefs.submenu = settings
+        menu.addItem(prefs)
+        add(L("Setup assistant…", "Einrichtung …")) { [weak self] in
+            d.removeObject(forKey: "welcomeShown"); self?.welcomeIfNeeded()
+        }
         let sub = NSMenu()
         let wanted = d.string(forKey: "displayUUID")
         add(L("Automatic (first display without menu bar)", "Automatisch (erster Bildschirm ohne Menüleiste)"),
@@ -1096,6 +1243,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         let disp = NSMenuItem(title: L("Show Dock On", "Dock anzeigen auf"), action: nil, keyEquivalent: "")
+        disp.isEnabled = !d.bool(forKey: "allDisplays")
         disp.submenu = sub
         menu.addItem(disp)
 
@@ -1179,16 +1327,21 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             text += L("\n\nNo second display is connected right now. The dock appears as soon as you connect one.",
                       "\n\nGerade ist kein zweiter Bildschirm angeschlossen. Das Dock erscheint, sobald du einen anschließt.")
         }
+        let connected = NSScreen.screens.count > 1
+        let ready = AXIsProcessTrusted()
+        text += "\n\n" + (connected ? "✓ " : "○ ") + L("1. Connect a display", "1. Bildschirm anschließen")
+        text += "\n" + (ready ? "✓ " : "○ ") + L("2. Enable Accessibility", "2. Bedienungshilfen aktivieren")
+        text += "\n" + L("3. Choose size and position from the menu bar.", "3. Größe und Position in der Menüleiste wählen.")
         a.informativeText = text
         if let icon = NSImage(named: "AppIcon") { a.icon = icon }
-        a.addButton(withTitle: L("Allow Access…", "Zugriff erlauben …"))
+        a.addButton(withTitle: ready ? "OK" : L("Allow Access…", "Zugriff erlauben …"))
         a.addButton(withTitle: L("Later", "Später"))
         a.showsSuppressionButton = true
         a.suppressionButton?.title = L("Open DockTwin at login", "DockTwin beim Anmelden öffnen")
-        a.suppressionButton?.state = .on
+        a.suppressionButton?.state = SMAppService.mainApp.status == .enabled ? .on : .off
         NSApp.activate()
         let r = a.runModal()
-        if a.suppressionButton?.state == .on { setLoginItem(true) }
+        if (a.suppressionButton?.state == .on) != (SMAppService.mainApp.status == .enabled) { setLoginItem(a.suppressionButton?.state == .on) }
         if r == .alertFirstButtonReturn && !AXIsProcessTrusted() { openAccessibilitySettings() }
     }
 
@@ -1204,34 +1357,24 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { CGDirectDisplayID($0.uint32Value) }
     }
 
-    /// The display DockTwin uses: the one picked in the menu, otherwise the first display that
-    /// does not show the menu bar (the real Dock normally lives on the menu-bar display).
-    func chooseScreen() -> (NSScreen, CGDirectDisplayID)? {
-        let screens = NSScreen.screens
-        let wanted = UserDefaults.standard.string(forKey: "displayUUID")
-        if let w = wanted {
-            for s in screens { if let id = displayID(of: s), uuid(id) == w { return (s, id) } }
-        }
-        guard screens.count > 1 else { return nil }
-        for s in screens.dropFirst() {
-            if let id = displayID(of: s), CGDisplayMirrorsDisplay(id) == kCGNullDirectDisplay { return (s, id) }
-        }
-        return nil
-    }
-
     func updateScreen() {
-        var found = chooseScreen()
-        // Steht das echte Dock trotzdem gerade auf diesem Bildschirm, weicht die Kopie auf den anderen aus:
-        // so gibt es auf beiden eines, und nie zwei übereinander.
-        let bottom = (dockPref("orientation") as? String ?? "bottom") == "bottom"
+        let d = UserDefaults.standard
+        let screens = NSScreen.screens.compactMap { s -> (NSScreen, UInt32)? in
+            guard let id = displayID(of: s), CGDisplayMirrorsDisplay(id) == kCGNullDirectDisplay else { return nil }
+            return (s,id)
+        }
+        if screens.count > previousCount && d.bool(forKey: "resumeConnected") { paused = false }
+        previousCount = screens.count
         let real = realDockDisplay()
-        edge.protect(bottom && real != nil && real != found?.1 && (UserDefaults.standard.object(forKey: "keepDockInPlace") as? Bool ?? true) ? found?.1 : nil)
-        if bottom, let r = real, r == found?.1,
-           let o = NSScreen.screens.first(where: { s in
-               displayID(of: s).map { $0 != r && CGDisplayMirrorsDisplay($0) == kCGNullDirectDisplay } ?? false }),
-           let id = displayID(of: o) { found = (o, id) }
+        let wanted = d.string(forKey: "displayUUID")
+        let selected = screens.first { uuid($0.1) == wanted }?.1
+        let targets = paused ? [] : mirrorTargets(screens.map { $0.1 }, real: real, selected: selected, all: d.bool(forKey: "allDisplays"))
+        compactScreens = screens.filter { targets.contains($0.1) }
+        let found = compactScreens.first { d.integer(forKey: "edge." + (uuid($0.1) ?? "")) == 0 }
+        compactScreens.removeAll { $0.1 == found?.1 }
+        edge.protect(real != nil && (d.object(forKey: "keepDockInPlace") as? Bool ?? true) ? found?.1 : nil)
         if let (s, id) = found {
-            if id != displayID { log("Display: \(s.localizedName)") }
+            if id != displayID { kick(); log("Display: \(s.localizedName)") }
             screen = s; displayID = id
             if let cs = s.colorSpace?.cgColorSpace {
                 let tag = (cs.name as String?) ?? s.colorSpace?.localizedName ?? "screen"
@@ -1305,7 +1448,8 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateScreen()
         applyGlassSettings()
         CFPreferencesAppSynchronize("com.apple.dock" as CFString)
-        let tile = CGFloat((dockPref("tilesize") as? NSNumber)?.doubleValue ?? Double(defaultTile))
+        let overrideSize = displayID == 0 ? 0 : UserDefaults.standard.integer(forKey: "size." + (uuid(displayID) ?? ""))
+        let tile = [32,48,64,80].contains(overrideSize) ? CGFloat(overrideSize) : CGFloat((dockPref("tilesize") as? NSNumber)?.doubleValue ?? Double(defaultTile))
         let mag = dockBool("magnification", false)
         let large = CGFloat((dockPref("largesize") as? NSNumber)?.doubleValue ?? Double(tile * 1.6))
         let ah = dockBool("autohide", false)
@@ -1346,6 +1490,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if tf != trashFull || day != calendarDay { trashFull = tf; calendarDay = day; changed = true }
         if modeChanged { changed = true }
         for e in entries where renderIcon(e) { changed = true }
+        compactRefresh()
         if changed { kick() }
     }
 
