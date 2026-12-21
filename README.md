@@ -1,30 +1,28 @@
 <p align="center">
-  <img src="assets/logo-256.png" width="128" alt="DockTwin logo">
+  <a href="https://docktwin356.github.io/DockTwin/"><img src="docs/img/social-preview.png" width="100%" alt="DockTwin · One Dock. Two screens. A MacBook and external monitor showing the same Dock."></a>
 </p>
 
-<h1 align="center">DockTwin</h1>
+<h1 align="center">DockTwin for macOS</h1>
 
 <p align="center">
-  <b>Your Mac's Dock. On your second display. Automatically.</b><br>
-  Free · Open source · Native Swift · Liquid Glass · 1 MB download<br>
-  <a href="https://docktwin356.github.io/DockTwin/">docktwin356.github.io/DockTwin</a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/docktwin356/DockTwin/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/docktwin356/DockTwin?label=download&color=2f80ed"></a>
-  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-black">
-  <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-555">
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green"></a>
-  <a href="https://github.com/docktwin356/DockTwin/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/docktwin356/DockTwin/total?color=orange"></a>
+  <a href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip"><b>Download free for Mac</b></a> ·
+  <a href="https://docktwin356.github.io/DockTwin/">Try the demo</a> ·
+  <a href="https://docktwin356.github.io/DockTwin/install.html">Installation</a> ·
+  <a href="https://docktwin356.github.io/DockTwin/videos.html">Videos</a> ·
+  <a href="https://docktwin356.github.io/DockTwin/de/" lang="de">Deutsch</a>
 </p>
 
 <p align="center">
-  <img src="assets/hero.png" alt="DockTwin on a second display" width="900">
+  <a href="https://github.com/docktwin356/DockTwin/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/docktwin356/DockTwin?label=download&color=a9baff"></a>
+  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-22243d">
+  <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-393a58">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-675999"></a>
+  <a href="https://github.com/docktwin356/DockTwin/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/docktwin356/DockTwin/total?color=f5becd"></a>
 </p>
 
-macOS shows the Dock on one display at a time. **DockTwin** puts a live twin of it on your other display: same apps, same order, same running dots and badges, same settings, same glass. Add an app to your Dock and it shows up in the twin a second later. No setup, no second list to maintain.
+Your pointer is on the big screen, but the Dock is on your MacBook. **DockTwin** keeps a live copy on your second display so you can open apps and switch windows right there.
 
-Built for MacBook + external monitor setups, portable monitors and touch screens.
+Move an app in your Mac’s Dock and it moves on both screens. Badges, running indicators and minimized windows follow along. On a touch monitor, tap to open an app or hold for its menu.
 
 <p align="center">
   <img src="assets/demo-before-after.gif" width="300" alt="Before and after: no Dock on the monitor, then DockTwin's Dock appears there">
