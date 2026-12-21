@@ -71,68 +71,100 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     '.try, .device, .controls, .steps li, .reels > a, .what dt, .what dd, details, main > .get, footer .slab'
   )];
 
-  // Measure untransformed layout boxes, then apply all styles in one frame.
   const clamp = n => Math.min(1, Math.max(0, n));
   const ease = n => n * n * (3 - 2 * n);
-  let pending = false;
-  function paintScroll() {
-    pending = false;
+  const items = reveals.map(el => ({
+    el, chapter: chapters.includes(el), device: el.classList.contains('device')
+  }));
+  let layout, frame = 0, lastTime = 0, visualY = 0;
+
+  // Read layout only when its dimensions change. offsetTop ignores reveal transforms.
+  function measure() {
     const height = innerHeight;
-    const max = document.documentElement.scrollHeight - height;
-    const y = Math.max(0, scrollY);
-    const still = motion.matches;
-    const introHeight = intro?.offsetHeight || 1;
-    const sceneTop = sequence?.getBoundingClientRect().top;
     const storyHeight = story?.offsetHeight || 0;
-    const pin = !still && storyHeight + 124 < height;
+    const pin = !motion.matches && storyHeight + 124 < height;
     const pinTop = Math.max(90, (height - storyHeight) / 2);
-    const monitorBottom = stage ? stage.getBoundingClientRect().top + monitor.offsetHeight : 0;
-    const chapterProgress = chapters.map(el => {
-      const start = el.offsetTop + el.offsetParent.getBoundingClientRect().top;
-      return segment(height * .64 - start, -50, 90);
-    });
-    const entries = reveals.map(el => {
-      // The independent translate property doesn't affect offsetTop.
-      const parent = el.offsetParent;
-      const origin = parent ? parent.getBoundingClientRect().top + parent.clientTop : -y;
-      const distance = height - (origin + el.offsetTop);
-      const range = Math.min(height * .32, el.classList.contains('device') ? 290 : 155);
-      return still ? 1 : ease(clamp(distance / range));
-    });
-    chapters.forEach((el, i) => el.style.setProperty('--chapter', chapterProgress[i]));
-    header.style.setProperty('--read', max > 0 ? clamp(y / max) : 0);
-    if (intro) intro.style.setProperty('--travel', still ? 0 : ease(clamp(y / introHeight)));
-    if (illustration) {
-      // Only pin a scene that fits, including at large font sizes and in landscape.
+    if (sequence) {
       sequence.classList.toggle('pinned', pin);
       sequence.style.setProperty('--pin-top', pinTop + 'px');
-      const start = height - Math.min(75, storyHeight * .12);
-      const end = pin ? pinTop - height * .64 : Math.min(105, height - storyHeight * .75);
-      const progress = still ? 1 : clamp((start - sceneTop) / Math.max(1, start - end));
-      const swap = segment(progress, .34, .68);
-      illustration.style.setProperty('--spread', segment(progress, 0, .34));
-      illustration.style.setProperty('--swap', swap);
-      illustration.style.setProperty('--arc', Math.sin(swap * Math.PI));
-      illustration.style.setProperty('--badge', segment(progress, .72, .9));
-      story.style.setProperty('--ordered', segment(progress, .25, .48));
-      story.style.setProperty('--notified', segment(progress, .66, .84));
-      // User input always takes priority over the introductory movement.
-      const distance = height - monitorBottom;
-      stage.style.setProperty('--mirror', still ? 1 : segment(distance, -60, Math.min(145, height * .18)));
     }
-    reveals.forEach((el, i) => el.style.setProperty('--arrival', entries[i]));
+    for (const item of items) {
+      let top = item.el.offsetTop;
+      for (let parent = item.el.offsetParent; parent; parent = parent.offsetParent) {
+        top += parent.offsetTop + parent.clientTop;
+      }
+      item.top = top;
+      item.range = Math.min(height * .34, item.device ? 320 : 180);
+    }
+    const start = height - Math.min(75, storyHeight * .12);
+    const end = pin ? pinTop - height * .64 : Math.min(105, height - storyHeight * .75);
+    return {
+      height, max: Math.max(0, document.documentElement.scrollHeight - height),
+      introHeight: intro?.offsetHeight || 1,
+      sceneStart: sequence ? sequence.getBoundingClientRect().top + scrollY - start : 0,
+      sceneLength: Math.max(1, start - end),
+      mirrorStart: stage ? stage.getBoundingClientRect().top + scrollY + monitor.offsetHeight - height : 0
+    };
+  }
+
+  function write(el, key, value) {
+    const next = String(Math.round(value * 10000) / 10000);
+    if (el.style.getPropertyValue(key) !== next) el.style.setProperty(key, next);
+  }
+
+  function paintScroll(now) {
+    frame = 0;
+    const reset = !layout;
+    if (reset) layout = measure();
+    const {height, max, introHeight, sceneStart, sceneLength, mirrorStart} = layout;
+    const y = Math.max(0, Math.min(max, scrollY));
+    const still = motion.matches;
+    // Smooth only the artwork. Native scrolling, focus and the progress line stay direct.
+    const delta = y - visualY;
+    if (reset || still || Math.abs(delta) > height * .75 || Math.abs(delta) < .25) {
+      visualY = y;
+    } else {
+      const elapsed = lastTime ? Math.min(48, now - lastTime) : 16;
+      visualY += delta * (1 - Math.exp(-elapsed / 46));
+      queueScroll();
+    }
+    lastTime = frame ? now : 0;
+    write(header, '--read', max ? y / max : 0);
+    if (intro) write(intro, '--travel', still ? 0 : ease(clamp(visualY / introHeight)));
+    if (illustration) {
+      const progress = still ? 1 : clamp((visualY - sceneStart) / sceneLength);
+      const swap = segment(progress, .30, .71);
+      write(illustration, '--spread', segment(progress, 0, .35));
+      write(illustration, '--swap', swap);
+      write(illustration, '--arc', Math.sin(swap * Math.PI));
+      write(illustration, '--badge', segment(progress, .69, .94));
+      write(story, '--ordered', segment(progress, .25, .48));
+      write(story, '--notified', segment(progress, .66, .84));
+      write(stage, '--mirror', still ? 1 : segment(visualY - mirrorStart, -75, Math.min(165, height * .2)));
+    }
+    for (const {el, top, range, chapter, device} of items) {
+      const distance = height + (device ? visualY : y) - top;
+      write(el, '--arrival', still ? 1 : ease(clamp(distance / range)));
+      if (chapter) write(el, '--chapter', segment(distance - height * .36, -50, 90));
+    }
   }
   function queueScroll() {
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(paintScroll);
+    if (!frame) frame = requestAnimationFrame(paintScroll);
+  }
+  function invalidate() {
+    layout = null;
+    queueScroll();
   }
   addEventListener('scroll', queueScroll, {passive: true});
-  addEventListener('resize', queueScroll);
-  addEventListener('pageshow', queueScroll);
-  motion.addEventListener('change', queueScroll);
-  if ('ResizeObserver' in window) new ResizeObserver(queueScroll).observe(document.body);
-  paintScroll();
+  addEventListener('resize', invalidate);
+  addEventListener('pageshow', invalidate);
+  motion.addEventListener('change', invalidate);
+  document.addEventListener('toggle', invalidate, true);
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(invalidate);
+    for (const el of [document.body, intro, stage, story]) if (el) observer.observe(el);
+  }
+  paintScroll(performance.now());
   if (!stage) return;
 
   const tile = c => `<rect width="64" height="64" rx="14.5" fill="${c}"/><rect width="64" height="64" rx="14.5" fill="url(#sheen)"/>`;

@@ -319,10 +319,10 @@ details[open] summary { color: var(--action); }
     content: ""; position: absolute; inset: auto 0 -1px; height: 2px;
     background: var(--action); transform-origin: left; transform: scaleX(var(--read, 0));
   }
-  .intro figure:not(:focus-within) {
-    transform: translateY(calc(30px * var(--travel, 0))) scale(calc(1 - .075 * var(--travel, 0)));
+  .intro figure {
+    transform: translate3d(0, calc(26px * var(--travel, 0)), 0) scale(calc(1 - .075 * var(--travel, 0)));
   }
-  .intro video { border-radius: calc(12px + 24px * var(--travel, 0)); }
+
   .try, .steps li, .reels > a,
   .what dt, details, main > .get, footer .slab {
     translate: 0 calc(28px * (1 - var(--arrival, 1)));
@@ -333,7 +333,7 @@ details[open] summary { color: var(--action); }
   .device {
     --distance: calc(1 - var(--arrival, 1));
     transform-origin: center bottom;
-    transform: translateY(calc(42px * var(--distance))) perspective(1100px)
+    transform: translate3d(0, calc(38px * var(--distance)), 0) perspective(1100px)
       rotateX(calc(12deg * var(--distance))) scale(calc(1 - .09 * var(--distance)));
   }
   .laptop { translate: 0 calc(32px * var(--distance)); }
