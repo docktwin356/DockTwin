@@ -1,3 +1,6 @@
+const legacyPage = new Map([["#app", "app"], ["#install", "install"], ["#installieren", "install"], ["#questions", "faq"], ["#fragen", "faq"]]).get(location.hash);
+if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage + ".html");
+
 // The two screens at the top of the page: one list of apps, two docks.
 // Nothing here talks to a server.
 (() => {
