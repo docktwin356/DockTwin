@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 – 2026-12-21
+
+- DockTwin keeps badges and minimized windows visible when the Dock briefly stops responding. It falls back to Dock preferences after five consecutive misses or immediately if Accessibility access is lost.
+
 ## 1.3.0 – 2026-12-19
 
 - The real Dock stays where it is: pushing the pointer to the bottom of the display with the copy no longer pulls the Dock over. Can be turned off in the menu. Needs Accessibility access.

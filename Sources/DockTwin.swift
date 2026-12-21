@@ -14,7 +14,7 @@ import ServiceManagement
 
 // MARK: - Einstellungen
 
-let appVersion            = "1.3.0"
+let appVersion            = "1.3.1"
 let repoURL               = URL(string: "https://github.com/docktwin356/DockTwin")!
 let appDomain             = Bundle.main.bundleIdentifier ?? "io.github.docktwin356"
 // Maße wie das echte Dock, dort gemessen am 19.12.2026 (Symbolgröße 43 und 56): alles wächst mit der Symbolgröße.
@@ -362,6 +362,21 @@ func axSpecs() -> [Spec]? {
     }
     if clean.last?.kind == .separator { clean.removeLast() }
     return clean.contains(where: { $0.kind == .app }) ? clean : nil
+}
+
+/// If the real Dock briefly fails to answer (e.g. under heavy load), keep the last state.
+/// Only after several misses in a row use the preferences file, which knows no badges or minimized windows.
+struct SourceHold {
+    static let limit = 5
+    private(set) var misses = 0
+    private var hadReal = false
+    /// true = keep what is shown, false = apply the new data
+    mutating func hold(gotReal: Bool, trusted: Bool) -> Bool {
+        if gotReal { misses = 0; hadReal = true; return false }
+        misses += 1
+        if !trusted || misses >= SourceHold.limit { hadReal = false }
+        return hadReal
+    }
 }
 
 // MARK: - Quelle 2 (Rückfall): die Dock-Einstellungsdatei
@@ -937,6 +952,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let edge = EdgeGuard()
     var refreshPending = false
     var lastMode = ""
+    var sourceHold = SourceHold()
     var timers: [Timer] = []
     var statusItem: NSStatusItem?
     var statusActions: [MenuAction] = []
@@ -1312,9 +1328,13 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         let ax = axSpecs()
-        let mode = ax != nil ? "real Dock (Accessibility)" : "Dock preferences file"
-        if mode != lastMode { lastMode = mode; log("Source: \(mode)") }
-        if apply(ax ?? plistSpecs()) { changed = true }
+        let missed = sourceHold.misses
+        if !sourceHold.hold(gotReal: ax != nil, trusted: AXIsProcessTrusted()) {
+            if ax != nil && missed > 0 && missed < SourceHold.limit { log("Real Dock did not answer (\(missed)x), kept the last state") }
+            let mode = ax != nil ? "real Dock (Accessibility)" : "Dock preferences file"
+            if mode != lastMode { lastMode = mode; log("Source: \(mode)") }
+            if apply(ax ?? plistSpecs()) { changed = true }
+        }
 
         if showHiddenPref {
             for e in entries where e.kind == .app {
