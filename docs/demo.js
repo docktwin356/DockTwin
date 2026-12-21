@@ -34,6 +34,19 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (video && calm) { video.autoplay = false; video.pause(); }
 
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  if (!motion.matches && 'IntersectionObserver' in window) {
+    const reveal = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('enter');
+        reveal.unobserve(entry.target);
+      }
+    });
+    document.querySelectorAll('.film, .story > div:last-child, .steps li, .reels > a, .what dt, details')
+      .forEach(el => { if (el.getBoundingClientRect().top > innerHeight) reveal.observe(el); });
+  }
+
   const stage = document.querySelector('.stage');
   if (!stage) return;
 
@@ -51,6 +64,30 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   const trashSVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M13 14h38l-5 42a5 5 0 0 1-5 4.500H23a5 5 0 0 1-5-4.500z" fill="#fff" fill-opacity=".5" stroke="#fff" stroke-opacity=".85" stroke-width="2"/><ellipse cx="32" cy="14" rx="19.500" ry="4.500" fill="#fff" fill-opacity=".75"/><path d="m25 25 2 27M32 25v27M39 25l-2 27" stroke="#fff" stroke-opacity=".7" stroke-width="2"/></svg>';
 
   document.body.insertAdjacentHTML('afterbegin', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient></svg>');
+
+  // The illustration uses the same icons as the interactive screens.
+  const twins = document.querySelector('.twins');
+  for (const layer of twins.children) {
+    layer.innerHTML = APPS.slice(0, 5).map(a => a.svg).join('');
+  }
+  let pending = false;
+  function paintScroll() {
+    pending = false;
+    const rect = twins.getBoundingClientRect();
+    const progress = Math.max(0, Math.min(1, (innerHeight - rect.top) / (innerHeight * .52)));
+    twins.style.setProperty('--spread', motion.matches ? 1 : progress * progress * (3 - 2 * progress));
+    const offset = motion.matches ? 0 : Math.min(1, scrollY / 340);
+    stage.style.setProperty('--lift', (1 - offset) * (motion.matches ? 0 : 28) + 'px');
+  }
+  function queueScroll() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(paintScroll);
+  }
+  addEventListener('scroll', queueScroll, {passive: true});
+  addEventListener('resize', queueScroll);
+  motion.addEventListener('change', queueScroll);
+  paintScroll();
 
   let list = APPS.map(a => a.id);          // what is in the Dock, for both screens
   const open = new Map();                  // app id -> screen index
