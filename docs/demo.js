@@ -43,7 +43,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
         reveal.unobserve(entry.target);
       }
     });
-    document.querySelectorAll('.film, .story > div:last-child, .steps li, .reels > a, .what dt, details')
+    document.querySelectorAll('.story > div:last-child, .steps li, .reels > a, .what dt, details')
       .forEach(el => { if (el.getBoundingClientRect().top > innerHeight) reveal.observe(el); });
   }
 
