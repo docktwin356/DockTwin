@@ -62,8 +62,13 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   });
   const intro = document.querySelector('.intro');
   const illustration = document.querySelector('.twins');
+  const sequence = document.querySelector('.sequence');
+  const story = document.querySelector('.story');
+  const monitor = stage?.querySelector('.monitor');
+  const segment = (progress, from, to) => ease(clamp((progress - from) / (to - from)));
+  const chapters = [...document.querySelectorAll('.steps li, .what dt')];
   const reveals = [...document.querySelectorAll(
-    '.try, .device, .controls, .story > div:last-child, .steps li, .reels > a, .what dt, .what dd, details, main > .get, footer .slab'
+    '.try, .device, .controls, .steps li, .reels > a, .what dt, .what dd, details, main > .get, footer .slab'
   )];
 
   // Measure untransformed layout boxes, then apply all styles in one frame.
@@ -77,7 +82,15 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     const y = Math.max(0, scrollY);
     const still = motion.matches;
     const introHeight = intro?.offsetHeight || 1;
-    const top = illustration?.getBoundingClientRect().top;
+    const sceneTop = sequence?.getBoundingClientRect().top;
+    const storyHeight = story?.offsetHeight || 0;
+    const pin = !still && storyHeight + 124 < height;
+    const pinTop = Math.max(90, (height - storyHeight) / 2);
+    const monitorBottom = stage ? stage.getBoundingClientRect().top + monitor.offsetHeight : 0;
+    const chapterProgress = chapters.map(el => {
+      const start = el.offsetTop + el.offsetParent.getBoundingClientRect().top;
+      return segment(height * .64 - start, -50, 90);
+    });
     const entries = reveals.map(el => {
       // The independent translate property doesn't affect offsetTop.
       const parent = el.offsetParent;
@@ -86,11 +99,26 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       const range = Math.min(height * .32, el.classList.contains('device') ? 290 : 155);
       return still ? 1 : ease(clamp(distance / range));
     });
+    chapters.forEach((el, i) => el.style.setProperty('--chapter', chapterProgress[i]));
     header.style.setProperty('--read', max > 0 ? clamp(y / max) : 0);
     if (intro) intro.style.setProperty('--travel', still ? 0 : ease(clamp(y / introHeight)));
     if (illustration) {
-      const range = Math.max(1, Math.min(height * .52, height - top + max - y));
-      illustration.style.setProperty('--spread', still ? 1 : ease(clamp((height - top) / range)));
+      // Only pin a scene that fits, including at large font sizes and in landscape.
+      sequence.classList.toggle('pinned', pin);
+      sequence.style.setProperty('--pin-top', pinTop + 'px');
+      const start = height - Math.min(75, storyHeight * .12);
+      const end = pin ? pinTop - height * .64 : Math.min(105, height - storyHeight * .75);
+      const progress = still ? 1 : clamp((start - sceneTop) / Math.max(1, start - end));
+      const swap = segment(progress, .34, .68);
+      illustration.style.setProperty('--spread', segment(progress, 0, .34));
+      illustration.style.setProperty('--swap', swap);
+      illustration.style.setProperty('--arc', Math.sin(swap * Math.PI));
+      illustration.style.setProperty('--badge', segment(progress, .72, .9));
+      story.style.setProperty('--ordered', segment(progress, .25, .48));
+      story.style.setProperty('--notified', segment(progress, .66, .84));
+      // User input always takes priority over the introductory movement.
+      const distance = height - monitorBottom;
+      stage.style.setProperty('--mirror', still ? 1 : segment(distance, -60, Math.min(145, height * .18)));
     }
     reveals.forEach((el, i) => el.style.setProperty('--arrival', entries[i]));
   }
@@ -127,11 +155,11 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   for (const layer of twins.children) {
     layer.innerHTML = APPS.slice(0, 5).map(a => a.svg).join('');
   }
-  twins.querySelectorAll('svg').forEach((icon, i) => icon.style.setProperty('--index', i % 5));
+
 
   let list = APPS.map(a => a.id);          // what is in the Dock, for both screens
   const open = new Map();                  // app id -> screen index
-  let twin = false, home = 1, undo = null; // home: where the only Dock sits while DockTwin is off
+  let twin = true, home = 1, undo = null; // home: where the only Dock sits while DockTwin is off
   const app = id => APPS.find(a => a.id === id);
   const screens = [...stage.querySelectorAll('.screen')];
   const toggle = document.querySelector('.switch');
@@ -270,9 +298,11 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     scr.addEventListener('pointermove', edge); scr.addEventListener('pointerdown', edge);
   });
 
-  toggle.addEventListener('click', () => { touched = true; twin = !twin; if (!twin) home = 1; undo = null; render(); tellState(); });
-  let touched = false;
+  toggle.addEventListener('click', () => { twin = !twin; if (!twin) home = 1; undo = null; render(); tellState(); });
+  const takeControl = () => stage.classList.add('manual');
+  for (const event of ['pointerdown', 'focusin']) {
+    stage.addEventListener(event, takeControl, {once: true});
+    toggle.addEventListener(event, takeControl, {once: true});
+  }
   render(); tellState();
-  // The one thing to see on load: the second Dock arrives.
-  setTimeout(() => { if (!touched) { twin = true; render(); tellState(); } }, calm ? 0 : 1100);
 })();

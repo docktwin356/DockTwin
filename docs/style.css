@@ -271,7 +271,7 @@ html { scroll-padding-top: 110px; }
 .switch { border-radius: 40px; background: #ffffff09; border: 1px solid var(--line); padding: 9px 18px 9px 10px; }
 .story {
   display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 8%;
-  margin: var(--gap) auto; border-top: 1px solid var(--line); padding-block: 9% 4%;
+  margin: 0 auto;
 }
 .story p { color: var(--soft); margin: 20px 0; }
 .story a { font-weight: 600; text-decoration: none; }
@@ -308,7 +308,7 @@ details[open] summary { color: var(--action); }
   .button { border: 1px solid ButtonText; }
 }
 .twins > div::after {
-  content: '3'; position: absolute; top: 5%; left: 53%; border-radius: 50%;
+  content: '1'; position: absolute; top: 5%; left: 53%; border-radius: 50%;
   background: #e72b45; color: white; font: 600 clamp(13px,1.4vw,20px)/1.65 system-ui;
   width: 1.65em; text-align: center; box-shadow: 0 2px 6px #0004;
 }
@@ -323,7 +323,7 @@ details[open] summary { color: var(--action); }
     transform: translateY(calc(30px * var(--travel, 0))) scale(calc(1 - .075 * var(--travel, 0)));
   }
   .intro video { border-radius: calc(12px + 24px * var(--travel, 0)); }
-  .try, .story > div:last-child, .steps li, .reels > a,
+  .try, .steps li, .reels > a,
   .what dt, details, main > .get, footer .slab {
     translate: 0 calc(28px * (1 - var(--arrival, 1)));
     opacity: calc(.42 + .58 * var(--arrival, 1));
@@ -338,10 +338,6 @@ details[open] summary { color: var(--action); }
   }
   .laptop { translate: 0 calc(32px * var(--distance)); }
 
-  .twins svg {
-    --phase: clamp(0, calc(var(--spread, 1) * 2 - var(--index) * .24), 1);
-    translate: 0 calc(-22% * sin(var(--phase) * 180deg));
-  }
   .steps li::before { opacity: calc(.55 + .45 * var(--arrival, 1)); }
   .reels > a img { scale: calc(.95 + .05 * var(--arrival, 1)); }
   :is(.controls, .steps li, .reels > a, details, main > .get, footer .slab):focus-within {
@@ -384,4 +380,54 @@ details[open] summary { color: var(--action); }
   .top nav a { padding: 12px 0; }
   .menu:not([hidden]) + nav a { border-top: 1px solid var(--line); font-size: 16px; }
   .top nav [aria-current] { box-shadow: none; font-weight: 700; }
+}
+
+/* A single uninterrupted scroll: mirror, reorder, then show unread mail. */
+.sequence { margin-top: var(--gap); border-top: 1px solid var(--line); padding-top: 1px; }
+.story { padding-block: clamp(32px, 5vw, 72px); }
+@media (prefers-reduced-motion: no-preference) {
+  .sequence.pinned::after { content: ""; display: block; height: 68svh; }
+  .pinned .story { position: sticky; top: var(--pin-top); }
+  .stage:not(.manual) .monitor .dock {
+    translate: 0 calc(145% * (1 - var(--mirror, 1)));
+    opacity: var(--mirror, 1);
+  }
+  .stage:not(.manual) .monitor .app svg {
+    scale: calc(.78 + .22 * var(--mirror, 1));
+  }
+  .twins > div {
+    rotate: calc(9deg * (1 - var(--spread, 1)));
+    scale: calc(.9 + .1 * var(--spread, 1));
+  }
+  /* A slot is 17.6% wide plus the 3% gap. Separate the paths at crossing. */
+  .twins svg:nth-child(4) {
+    transform: translate(calc(117.045% * var(--swap, 0)), calc(28% * var(--arc, 0)));
+  }
+  .twins svg:nth-child(5) {
+    transform: translate(calc(-117.045% * var(--swap, 0)), calc(-85% * var(--arc, 0)))
+      scale(calc(1 + .14 * var(--arc, 0)));
+  }
+  .twins > div::after {
+    opacity: var(--badge, 1);
+    transform: scale(calc(var(--badge, 1) * (1 + .34 * sin(var(--badge, 1) * 180deg))));
+  }
+  .story .order { --cue: var(--ordered, 1); }
+  .story .unread { --cue: var(--notified, 1); }
+  .story p {
+    opacity: calc(.88 + .12 * var(--cue));
+    translate: 0 calc(10px * (1 - var(--cue)));
+    color: color-mix(in srgb, var(--ink) calc(100% * var(--cue)), var(--soft));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .steps li, .what dt { position: relative; }
+  .steps li::after, .what dt::after {
+    content: ""; position: absolute; inset: -1px auto auto 0;
+    width: 64px; height: 2px; background: var(--action);
+    transform-origin: left; transform: scaleX(var(--chapter, 0));
+  }
+  .steps li::before {
+    transform-origin: top left;
+    scale: calc(.82 + .18 * var(--chapter, 0));
+  }
 }
