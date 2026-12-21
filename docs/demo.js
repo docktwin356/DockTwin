@@ -35,19 +35,76 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   if (video && calm) { video.autoplay = false; video.pause(); }
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  if (!motion.matches && 'IntersectionObserver' in window) {
-    const reveal = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add('enter');
-        reveal.unobserve(entry.target);
-      }
-    });
-    document.querySelectorAll('.story > div:last-child, .steps li, .reels > a, .what dt, details')
-      .forEach(el => { if (el.getBoundingClientRect().top > innerHeight) reveal.observe(el); });
-  }
-
   const stage = document.querySelector('.stage');
+  const header = document.querySelector('.top');
+  const menu = header.querySelector('.menu');
+  const sections = header.querySelector('nav');
+  const compact = matchMedia('(max-width: 700px)');
+  function setMenu(expanded) {
+    menu.hidden = !compact.matches;
+    menu.setAttribute('aria-expanded', String(expanded));
+    sections.hidden = compact.matches && !expanded;
+  }
+  setMenu(false);
+  compact.addEventListener('change', () => setMenu(false));
+  menu.addEventListener('click', () => setMenu(sections.hidden));
+  document.addEventListener('click', e => {
+    if (!header.contains(e.target)) setMenu(false);
+  });
+  header.addEventListener('focusout', e => {
+    if (e.relatedTarget && !header.contains(e.relatedTarget)) setMenu(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && compact.matches && !sections.hidden) {
+      setMenu(false);
+      menu.focus();
+    }
+  });
+  const intro = document.querySelector('.intro');
+  const illustration = document.querySelector('.twins');
+  const reveals = [...document.querySelectorAll(
+    '.try, .device, .controls, .story > div:last-child, .steps li, .reels > a, .what dt, .what dd, details, main > .get, footer .slab'
+  )];
+
+  // Measure untransformed layout boxes, then apply all styles in one frame.
+  const clamp = n => Math.min(1, Math.max(0, n));
+  const ease = n => n * n * (3 - 2 * n);
+  let pending = false;
+  function paintScroll() {
+    pending = false;
+    const height = innerHeight;
+    const max = document.documentElement.scrollHeight - height;
+    const y = Math.max(0, scrollY);
+    const still = motion.matches;
+    const introHeight = intro?.offsetHeight || 1;
+    const top = illustration?.getBoundingClientRect().top;
+    const entries = reveals.map(el => {
+      // The independent translate property doesn't affect offsetTop.
+      const parent = el.offsetParent;
+      const origin = parent ? parent.getBoundingClientRect().top + parent.clientTop : -y;
+      const distance = height - (origin + el.offsetTop);
+      const range = Math.min(height * .32, el.classList.contains('device') ? 290 : 155);
+      return still ? 1 : ease(clamp(distance / range));
+    });
+    header.style.setProperty('--read', max > 0 ? clamp(y / max) : 0);
+    if (intro) intro.style.setProperty('--travel', still ? 0 : ease(clamp(y / introHeight)));
+    if (illustration) {
+      const range = Math.max(1, Math.min(height * .52, height - top + max - y));
+      illustration.style.setProperty('--spread', still ? 1 : ease(clamp((height - top) / range)));
+    }
+    reveals.forEach((el, i) => el.style.setProperty('--arrival', entries[i]));
+  }
+  function queueScroll() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(paintScroll);
+  }
+  addEventListener('scroll', queueScroll, {passive: true});
+  addEventListener('resize', queueScroll);
+  addEventListener('pageshow', queueScroll);
+  motion.addEventListener('change', queueScroll);
+  if ('ResizeObserver' in window) new ResizeObserver(queueScroll).observe(document.body);
+  paintScroll();
   if (!stage) return;
 
   const tile = c => `<rect width="64" height="64" rx="14.5" fill="${c}"/><rect width="64" height="64" rx="14.5" fill="url(#sheen)"/>`;
@@ -70,24 +127,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   for (const layer of twins.children) {
     layer.innerHTML = APPS.slice(0, 5).map(a => a.svg).join('');
   }
-  let pending = false;
-  function paintScroll() {
-    pending = false;
-    const rect = twins.getBoundingClientRect();
-    const progress = Math.max(0, Math.min(1, (innerHeight - rect.top) / (innerHeight * .52)));
-    twins.style.setProperty('--spread', motion.matches ? 1 : progress * progress * (3 - 2 * progress));
-    const offset = motion.matches ? 0 : Math.min(1, scrollY / 340);
-    stage.style.setProperty('--lift', (1 - offset) * (motion.matches ? 0 : 28) + 'px');
-  }
-  function queueScroll() {
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(paintScroll);
-  }
-  addEventListener('scroll', queueScroll, {passive: true});
-  addEventListener('resize', queueScroll);
-  motion.addEventListener('change', queueScroll);
-  paintScroll();
+  twins.querySelectorAll('svg').forEach((icon, i) => icon.style.setProperty('--index', i % 5));
 
   let list = APPS.map(a => a.id);          // what is in the Dock, for both screens
   const open = new Map();                  // app id -> screen index
