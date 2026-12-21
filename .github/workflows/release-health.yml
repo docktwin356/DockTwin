@@ -1,0 +1,23 @@
+name: Published release health
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: '21 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify latest public download and project pages
+        run: python3 scripts/check_release.py

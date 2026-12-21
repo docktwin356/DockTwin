@@ -1,0 +1,54 @@
+name: macOS build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check scripts
+        run: |
+          bash -n scripts/build.sh
+          bash -n scripts/notarize.sh
+          bash -n install.sh
+          bash -n uninstall.sh
+          python3 -m unittest discover -s tests -v
+      - name: Build universal app
+        run: |
+          xcodebuild -version
+          xcrun --show-sdk-version
+          ./scripts/build.sh
+      - name: Verify bundle and archive
+        run: |
+          app=build/DockTwin.app
+          test -x "$app/Contents/MacOS/DockTwin"
+          lipo "$app/Contents/MacOS/DockTwin" -verify_arch arm64 x86_64
+          plutil -lint "$app/Contents/Info.plist"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          unzip -tq build/DockTwin.zip
+          (cd build && shasum -a 256 -c DockTwin.zip.sha256)
+      - name: Keep build for review (ad-hoc signed; not notarized)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: DockTwin-CI
+          path: |
+            build/DockTwin.zip
+            build/DockTwin.zip.sha256
+          if-no-files-found: error
+          retention-days: 7

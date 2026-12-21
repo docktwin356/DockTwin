@@ -71,6 +71,12 @@ Then:
 
 > After an update macOS may ask for Accessibility access again. Switch DockTwin off and on in the list.
 
+### Verify your download
+
+For manual downloads, compare the SHA-256 with the matching release asset before installing. See [download verification](RELEASES.md#verify-a-download).
+
+[Security policy](SECURITY.md) · [Release checklist](RELEASES.md)
+
 ## Using it
 
 The menu bar icon lets you:
@@ -124,6 +130,8 @@ cd DockTwin
 open build/DockTwin.app
 ```
 
+The build also creates `build/DockTwin.zip.sha256`. GitHub Actions checks the universal bundle and archive; see the [release checklist](RELEASES.md) for testing and notarization.
+
 Everything is in one file: [`Sources/DockTwin.swift`](Sources/DockTwin.swift). Pull requests welcome.
 
 ## Roadmap
@@ -155,6 +163,8 @@ brew install --cask docktwin356/tap/docktwin
 ```
 
 oder `DockTwin.zip` aus dem [neuesten Release](https://github.com/docktwin356/DockTwin/releases/latest) laden, entpacken und in *Programme* ziehen. Beim ersten Öffnen ggf. unter *Systemeinstellungen → Datenschutz & Sicherheit* auf **Trotzdem öffnen** klicken.
+
+Die SHA-256-Prüfsumme des Downloads kannst du vor der Installation wie in der [Download-Verifizierung](RELEASES.md#verify-a-download) beschrieben prüfen.
 
 Danach DockTwin unter *Datenschutz & Sicherheit → Bedienungshilfen* einschalten. Damit wird das Dock exakt kopiert und Klicks verhalten sich wie im echten Dock. Über das Symbol in der Menüleiste wählst du den Bildschirm und schaltest „Beim Anmelden öffnen“ ein. DockTwin übernimmt die Sprache deines Macs (Deutsch oder Englisch).
 
