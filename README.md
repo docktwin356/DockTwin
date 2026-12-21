@@ -30,6 +30,8 @@ Move an app in your Mac’s Dock and it moves on both screens. Badges, running i
   <img src="assets/demo-touch.gif" width="300" alt="DockTwin on a touch monitor: tap to open an app, hold for the menu">
 </p>
 
+[Ask a question or share your monitor setup](https://github.com/docktwin356/DockTwin/discussions)
+
 ## Features
 
 - **Mirrors your real Dock**: apps, folders, files, separators, running indicators, red badges, minimized windows, trash (empty/full).
