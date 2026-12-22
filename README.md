@@ -38,7 +38,7 @@ Move an app in your Mac’s Dock and it moves on both screens. Badges, running i
 - **Looks like the real thing**: Liquid Glass on macOS 26 and later, measured against the real Dock in light *and* dark mode. Frosted glass on macOS 14 and 15.
 - **Behaves like the real thing**: magnification, name labels, bouncing app launches, right-click menus with window lists, drag files onto apps or the trash, drag an icon out to remove it from the Dock, right-click to keep an app in the Dock or empty the Trash.
 - **Follows your Dock settings**: size, magnification, auto-hide, indicators, hidden apps, light/dark/auto.
-- **Gets out of the way**: hides when an app is full screen on that display; slide to the bottom edge to bring it back.
+- **Gets out of the way**: hides when an app is full screen on that display; move the pointer to the dock's edge to bring it back.
 - **Keeps the Dock in place**: pushing the pointer to the bottom of that display no longer pulls the real Dock over (optional).
 - **Keeps windows clear**: windows on that display stop above the dock, just like the real one (optional).
 - **Touch friendly**: works great on touch monitors; tap to open, long press for the menu.
@@ -71,6 +71,16 @@ Then:
 
 > After an update macOS may ask for Accessibility access again. Switch DockTwin off and on in the list.
 
+### Daily updates (optional)
+
+DockTwin does not update itself. If you installed it with Homebrew, this looks for a new version every day at 12:00 and installs it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/docktwin356/DockTwin/main/scripts/homebrew-updates.sh | bash -s enable
+```
+
+Use `disable` instead of `enable` to turn it off. Homebrew may quit DockTwin while updating; open it again if the dock is missing.
+
 ### Verify your download
 
 For manual downloads, compare the SHA-256 with the matching release asset before installing. See [download verification](RELEASES.md#verify-a-download).
@@ -83,6 +93,10 @@ The menu bar icon lets you:
 
 | Menu item | What it does |
 |---|---|
+| Hide Docks | Hides or shows all copies. Shortcut: ⌃⌥⌘D. |
+| Show on all extra displays | One dock on every display except the one with your real Dock. |
+| Show when a display connects | Brings hidden docks back when you plug in a display. |
+| Size and position | Per display: bottom, left or right edge, and the icon size. |
 | Show Dock On | Pick the display. *Automatic* = first display without the menu bar. |
 | Keep Windows Clear of the Dock | Moves zoomed, tiled and new windows on that display up so they don't sit under the dock. Windows you drag there yourself stay put. |
 | Keep the Real Dock on Its Display | Stops the pointer just above the bottom edge of that display, so macOS doesn't move the Dock over. On by default, needs Accessibility access. |
@@ -107,7 +121,7 @@ defaults delete io.github.docktwin356                        # back to defaults
 
 **Is it a real second Dock?** It's a twin of your Dock, not a separate one. That's the point: you set things up once, in the real Dock.
 
-**Does it work with three or more displays?** It shows on one extra display, which you pick in the menu. More displays are on the roadmap.
+**Does it work with three or more displays?** Yes. Pick one display in the menu, or turn on *Show on all extra displays*. The first dock at a bottom edge has everything. Further docks, and docks on the left or right edge, are simpler: menus, badges, running dots and file drops work, but there is no magnification and windows are not kept clear of them.
 
 **Why does it need Accessibility access?** To read the real Dock's items (badges, running state, minimized windows), to pass your clicks to it, to move windows out of the dock area, and to stop the pointer just above the bottom edge so the Dock doesn't jump. DockTwin never reads window contents or keystrokes and has no network code.
 
@@ -136,8 +150,6 @@ Everything is in one file: [`Sources/DockTwin.swift`](Sources/DockTwin.swift). P
 
 ## Roadmap
 
-- One dock per extra display
-- Dock on the left/right edge
 - Homebrew cask in the main Homebrew repository (`brew install --cask docktwin`)
 - Signed and notarized builds
 
@@ -166,7 +178,7 @@ oder `DockTwin.zip` aus dem [neuesten Release](https://github.com/docktwin356/Do
 
 Die SHA-256-Prüfsumme des Downloads kannst du vor der Installation wie in der [Download-Verifizierung](RELEASES.md#verify-a-download) beschrieben prüfen.
 
-Danach DockTwin unter *Datenschutz & Sicherheit → Bedienungshilfen* einschalten. Damit wird das Dock exakt kopiert und Klicks verhalten sich wie im echten Dock. Über das Symbol in der Menüleiste wählst du den Bildschirm und schaltest „Beim Anmelden öffnen“ ein. DockTwin übernimmt die Sprache deines Macs (Deutsch oder Englisch).
+Danach DockTwin unter *Datenschutz & Sicherheit → Bedienungshilfen* einschalten. Damit wird das Dock exakt kopiert und Klicks verhalten sich wie im echten Dock. Über das Symbol in der Menüleiste wählst du den Bildschirm (oder alle weiteren), den Rand und die Größe und schaltest „Beim Anmelden öffnen“ ein. DockTwin übernimmt die Sprache deines Macs (Deutsch oder Englisch).
 
 ---
 
