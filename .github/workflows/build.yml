@@ -80,7 +80,8 @@ jobs:
         run: |
           app=build/DockTwin.app
           test -x "$app/Contents/MacOS/DockTwin"
-          lipo "$app/Contents/MacOS/DockTwin" -verify_arch arm64 x86_64
+          # One at a time: the lipo of macOS 27 rejects several architectures in one call.
+          for arch in arm64 x86_64; do lipo "$app/Contents/MacOS/DockTwin" -verify_arch "$arch"; done
           plutil -lint "$app/Contents/Info.plist"
           codesign --verify --deep --strict --verbose=2 "$app"
           unzip -tq build/DockTwin.zip
