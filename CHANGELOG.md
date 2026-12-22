@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.0 – 2026-12-22
+
+- Copies on all extra displays, compact panels on the left or right edge, icon size per display, a shortcut (⌃⌥⌘D) to hide and show, a setup assistant and optional daily Homebrew updates.
+- Compact panels have the same menu as the main copy, accept files on apps and the Trash, show running dots and names, and hide for full-screen apps or when the real Dock hides automatically.
+- Full screen is now recognized below a MacBook's camera notch and with two apps side by side. Before, the copy stayed on top of them.
+- With another display below it, a hidden copy no longer comes back while the pointer is on that lower display. Only the edge of its own display counts.
+- Automatic picks a display without the menu bar whenever one is free, also with three displays. Unplugging the display with the real Dock no longer puts a copy on top of it.
+- The real Dock is kept in place from every display with a copy, not just the first.
+- The copy no longer jumps onto the real Dock when the Dock briefly stops responding, and an auto-hidden Dock above another display is located correctly.
+- Changing resolution or arrangement moves the copy right away. Unplugging a display during a press or drag leaves nothing stuck, and windows macOS moves while displays change no longer count as moved by you. A window you placed over the dock stays there, but only at that exact spot, also after hiding it or switching Spaces.
+- A window you pick from the right-click list gets the focus even if it is on another display. Before, the window you used last often got it instead.
+- Files that cannot be moved to the Trash slide back instead of seeming to vanish. If only some of them fail, you hear a beep.
+- Activity Monitor's CPU history icon uses the real Dock's colors in dark mode too.
+- The uninstall script also removes the optional update job.
+- The ZIP gives a valid app with every tool, also with `unzip` in Terminal.
+
 ## 1.3.1 – 2026-12-21
 
 - DockTwin keeps badges and minimized windows visible when the Dock briefly stops responding. It falls back to Dock preferences after five consecutive misses or immediately if Accessibility access is lost.

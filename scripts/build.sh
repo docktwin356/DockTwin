@@ -53,7 +53,7 @@ PL
 codesign --force --deep -s - "$APP"
 codesign --verify --verbose=1 "$APP"
 
-( cd "$BUILD" && ditto -c -k --keepParent DockTwin.app DockTwin.zip )
+( cd "$BUILD" && ditto -c -k --norsrc --noextattr --keepParent DockTwin.app DockTwin.zip )
 rm -rf "$BUILD/obj"
 ( cd "$BUILD" && shasum -a 256 DockTwin.zip > DockTwin.zip.sha256 && cat DockTwin.zip.sha256 )
 echo "Built DockTwin $VERSION -> $APP"

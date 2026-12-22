@@ -36,7 +36,7 @@ xcrun stapler validate "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 spctl --assess --type execute --verbose=2 "$APP"
 
-ditto -c -k --keepParent "$APP" "$TMP/DockTwin.zip"
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "$TMP/DockTwin.zip"
 ( cd "$TMP" && shasum -a 256 DockTwin.zip > DockTwin.zip.sha256 )
 VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$APP/Contents/Info.plist")"
 OUT="build/notarized/$VERSION"
