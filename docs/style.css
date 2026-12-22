@@ -64,37 +64,43 @@ main > .intro { padding-block: clamp(36px, 3.1vw, 48px) clamp(72px, 8vw, 112px);
 .intro h1 span { display: block; margin-top: .3em; font-size: clamp(21px, 3.3vw, 36px); font-weight: 500; letter-spacing: -.015em; line-height: 1.2; }
 .stage { position: relative; isolation: isolate; width: min(100%, 124svh); margin: clamp(36px, 2.8vw, 44px) auto 0; display: grid; grid-template-columns: 1.72fr 1fr; gap: clamp(16px, 3vw, 44px); align-items: end; }
 .device { min-width: 0; }
-.screen { position: relative; container-type: inline-size; overflow: hidden; isolation: isolate; border: clamp(6px, .9vw, 11px) solid #06070b; border-radius: clamp(12px, 1.5vw, 20px); background: #474795 url("img/veil.svg") center / 100% 100%; box-shadow: 0 0 0 1px #828597, 0 2px 0 2px #313342; }
+.screen { position: relative; container-type: inline-size; overflow: hidden; isolation: isolate; border: clamp(6px, .9vw, 11px) solid #06070b; border-radius: clamp(12px, 1.5vw, 20px); background: #3b3a44 url("img/macos-wallpaper.webp") center / cover; box-shadow: 0 0 0 1px #828597, 0 2px 0 2px #313342; }
 .monitor .screen { aspect-ratio: 16 / 9.2; }
-.laptop .screen { aspect-ratio: 16 / 10.4; border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; background-position: 72% 28%; background-size: 140% 124%; }
+.laptop .screen { aspect-ratio: 16 / 10.4; border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
 .monitor .foot { width: 24%; height: clamp(22px, 3.4vw, 44px); margin: 0 auto; background: linear-gradient(#8e93a5, #b9becc); clip-path: polygon(30% 0, 70% 0, 74% 78%, 100% 80%, 100% 100%, 0 100%, 0 80%, 26% 78%); }
 .laptop { padding-inline: 4.5%; }
 .laptop .base { position: relative; height: clamp(9px, 1.1vw, 14px); margin: 0 -5%; background: linear-gradient(#d5d9e3, #9ea4b5); border-radius: 2px 2px 14px 14px; }
 
-.dock { --i: 6.3cqw; position: absolute; left: 50%; bottom: 1.3cqw; transform: translateX(-50%); display: flex; align-items: flex-end; height: calc(var(--i) * 1.34); padding: 0 calc(var(--i) * .14) calc(var(--i) * .19); transition: transform .42s cubic-bezier(.2, .9, .25, 1.08); }
-.dock::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: calc(var(--i) * .42); background: #ffffff38; border: 1px solid #ffffff70; -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); }
-.laptop .dock { --i: 7.6cqw; }
+/* Proportions of the real Dock, in icon sizes (--i) */
+.dock { --i: 7.5cqw; position: absolute; left: 50%; bottom: 1cqw; transform: translateX(-50%); display: flex; align-items: flex-end; height: calc(var(--i) * 1.165); padding: 0 calc(var(--i) * .083) calc(var(--i) * .093); transition: transform .42s cubic-bezier(.2, .9, .25, 1.08); }
+.dock::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: calc(var(--i) * .352); background: #ffffff33; border: 1px solid #ffffff66; -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); }
+.laptop .dock { --i: 8.8cqw; }
 .dock[hidden] { display: flex; visibility: hidden; transform: translate(-50%, 190%); transition: transform .34s ease-in, visibility 0s .34s; }
-.app { --s: 1; position: relative; flex: none; width: calc(var(--i) * var(--s) * 1.16); height: calc(var(--i) * var(--s)); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: width .12s ease-out, height .12s ease-out, opacity .2s; }
-.app svg { display: block; height: 100%; aspect-ratio: 1; margin: 0 auto; filter: drop-shadow(0 .25cqw .4cqw #14083250); pointer-events: none; overflow: visible; }
-.app.bounce svg { animation: bounce .5s cubic-bezier(.3, 0, .4, 1) 2; }
+.app { --s: 1; position: relative; flex: none; width: calc(var(--i) * var(--s) * 1.023); height: calc(var(--i) * var(--s)); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: width .12s ease-out, height .12s ease-out, opacity .2s; }
+.app img { display: block; width: auto; height: 100%; margin: 0 auto; pointer-events: none; }
+.app.bounce img { animation: bounce .5s cubic-bezier(.3, 0, .4, 1) 2; }
 .app.lifted { opacity: 0; }
 .app.gone { width: 0; opacity: 0; transition: width .28s ease, opacity .12s; }
-.app[data-open="true"]::after { content: ""; position: absolute; left: 50%; bottom: calc(var(--i) * -.125); width: calc(var(--i) * .075); height: calc(var(--i) * .075); margin-left: calc(var(--i) * -.0375); border-radius: 50%; background: #fff; }
-.app .badge { position: absolute; right: 2%; top: -8%; min-width: 1.5em; padding: 0 .3em; line-height: 1.5; border-radius: 1em; background: #e5302a; color: #fff; font-size: calc(var(--i) * var(--s) * .26); font-weight: 700; text-align: center; pointer-events: none; }
-.app .name { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); padding: 3px 9px; border-radius: 7px; background: #180e34e0; color: #fff; font-size: 13px; line-height: 1.35; white-space: nowrap; opacity: 0; pointer-events: none; }
+.app[data-open="true"]::after { content: ""; position: absolute; left: 50%; bottom: calc(var(--i) * -.067); width: calc(var(--i) * .055); aspect-ratio: 1; translate: -50%; border-radius: 50%; background: #fff; }
+.app .badge { position: absolute; left: 84.4%; top: 15.6%; translate: -50% -50%; min-width: 1.467em; padding: 0 .25em; border-radius: 1em; background: #ff4245; color: #fff; font-size: calc(var(--i) * var(--s) * .24); line-height: 1.467; text-align: center; pointer-events: none; }
+.app .name { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); padding: 3px 10px; border-radius: 8px; background: #f5f5f7f0; color: #1d1d1f; font-size: 13px; line-height: 1.35; white-space: nowrap; opacity: 0; pointer-events: none; }
 .app:focus-visible { outline-color: #fff; outline-offset: 0; }
 .app:focus-visible .name { opacity: 1; }
 @media (hover: hover) { .app:hover .name { opacity: 1; } }
-.rule { position: relative; top: calc(var(--i) * .09); flex: none; align-self: center; width: 1px; height: 72%; margin: 0 calc(var(--i) * .16); background: #ffffff70; }
-.win { position: absolute; width: 46%; border-radius: 1.6cqw; overflow: hidden; background: #fff; box-shadow: 0 1.6cqw 4cqw #1e0a3c57; text-align: left; animation: pop .24s cubic-bezier(.2, .9, .3, 1.15); }
-.win header { display: flex; align-items: center; gap: 1.2cqw; padding: 1.4cqw 1.8cqw; background: #f1edf8; color: #2a1a55; font-size: max(11px, 2cqw); font-weight: 600; line-height: 1; }
-.win header button { position: relative; width: max(11px, 1.9cqw); height: max(11px, 1.9cqw); padding: 0; border: 0; border-radius: 50%; background: #ff5f57; cursor: pointer; }
+.rule { position: relative; top: calc(var(--i) * .0465); flex: none; align-self: center; width: 1px; height: 78%; margin: 0 calc(var(--i) * .06); background: #ffffff70; }
+.win { position: absolute; width: 46%; border-radius: 1.8cqw; overflow: hidden; background: #fff; color: #1d1d1f; box-shadow: 0 1.6cqw 4cqw #0007; animation: pop .24s cubic-bezier(.2, .9, .3, 1.15); }
+.win header { display: flex; align-items: center; gap: .9cqw; padding: 1.5cqw 1.8cqw; font-size: max(11px, 2cqw); font-weight: 600; line-height: 1; }
+.win header button, .win header i { position: relative; flex: none; width: max(9px, 1.7cqw); height: max(9px, 1.7cqw); padding: 0; border: 0; border-radius: 50%; background: #ff5f57; }
+.win header button { cursor: pointer; }
 .win header button::after { content: ""; position: absolute; inset: -9px; }
-.win div { height: 16cqw; margin: 1.8cqw; border-radius: .8cqw; opacity: .85; }
+.win header i { background: #febc2e; }
+.win header i + i { background: #28c840; }
+.win header span { margin-left: 1cqw; }
+.win div { display: grid; place-items: center; height: 19cqw; border-top: 1px solid #0000000f; }
+.win img { width: 13cqw; height: auto; }
 .ghost { position: fixed; z-index: 50; left: 0; top: 0; width: 60px; pointer-events: none; text-align: center; }
-.ghost svg { display: block; width: 60px; height: 60px; filter: drop-shadow(0 8px 14px #14083266); }
-.ghost span { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 11px; border-radius: 8px; background: #180e34eb; color: #fff; font-size: 14px; white-space: nowrap; visibility: hidden; }
+.ghost img { display: block; width: 60px; height: 60px; filter: drop-shadow(0 8px 12px #0005); }
+.ghost span { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 11px; border-radius: 8px; background: #f5f5f7f5; color: #1d1d1f; font-size: 14px; white-space: nowrap; visibility: hidden; }
 .ghost.out span { visibility: visible; }
 
 .controls { display: grid; justify-items: center; align-content: start; gap: 8px; min-height: 84px; margin-top: 34px; font-size: 15px; }
@@ -115,12 +121,16 @@ main > .intro { padding-block: clamp(36px, 3.1vw, 48px) clamp(72px, 8vw, 112px);
 .pause::before { content: ""; position: absolute; inset: 16px 17px; border: solid; border-width: 0 3px; }
 .pause.paused::before { inset: 15px 14px 15px 17px; border: 0; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 
-/* One order for both Docks: follows the scroll position */
-.twins { position: relative; width: min(100%, 720px, 84svh); aspect-ratio: 1.55; margin: clamp(8px, 2.2vw, 32px) auto; perspective: 950px; }
-.twins > div { position: absolute; inset: 34% 4%; display: flex; padding: 3%; gap: 3%; align-items: center; border-radius: 24% / 100%; border: 1px solid #ffffff94; background: linear-gradient(160deg, #b3c4ff55, #7674b32b); box-shadow: inset 0 2px 6px #ffffff44, 0 5px 0 #515578, 0 18px 34px #0002; transform: translateY(calc(var(--spread, 1) * -72%)) rotateX(32deg) rotateZ(-9deg); }
-.twins > div + div { transform: translateY(calc(var(--spread, 1) * 72%)) rotateX(32deg) rotateZ(-9deg); }
-.twins > div::after { content: "1"; position: absolute; top: 5%; left: 53%; width: 1.65em; border-radius: 50%; background: #e72b45; color: #fff; font: 600 clamp(13px, 1.4vw, 20px)/1.65 system-ui; text-align: center; box-shadow: 0 2px 6px #0004; }
-.twins svg { width: 17.6%; flex: none; filter: drop-shadow(0 6px 4px #0004); }
+/* One order for both Docks. This is where the picture ends up; see Movement for the way there. */
+.twins { position: relative; width: min(100%, 720px, 84svh); aspect-ratio: 1.55; margin: clamp(8px, 2.2vw, 32px) auto; container-type: inline-size; perspective: 950px; }
+.twins > div { position: absolute; inset: 33.5% 4%; display: flex; align-items: center; padding: 0 2%; border-radius: 24% / 100%; border: 1px solid #ffffff94; background: linear-gradient(160deg, #b3c4ff55, #7674b32b); box-shadow: inset 0 2px 6px #ffffff44, 0 5px 0 #515578, 0 18px 34px #0002; transform: translateY(-72%) rotateX(32deg) rotateZ(-9deg); }
+.twins > div + div { transform: translateY(72%) rotateX(32deg) rotateZ(-9deg); }
+.twins span { position: relative; width: 20%; }
+.twins img { display: block; width: 100%; height: auto; }
+.twins b { position: absolute; left: 85.2%; top: 15.6%; translate: -50% -50%; width: 1.467em; border-radius: 50%; background: #ff4245; color: #fff; font-size: 4.24cqw; font-weight: 400; line-height: 1.467; text-align: center; }
+.twins span:nth-child(3) { z-index: 1; }
+.twins span:nth-child(4) { transform: translateX(100%); }
+.twins span:nth-child(5) { transform: translateX(-100%); }
 .lines { color: var(--soft); font-size: var(--big); line-height: 1.4; }
 .lines p + p { margin-top: 8px; }
 
@@ -181,7 +191,7 @@ footer p { max-width: 62em; margin: 14px auto 0; }
   .stage { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .monitor .screen { aspect-ratio: 16 / 10.6; }
   .laptop { width: 80%; margin: 0 auto; }
-  .dock, .laptop .dock { --i: 9.1cqw; }
+  .dock, .laptop .dock { --i: 10.4cqw; }
   .win { width: 56%; }
   .steps > li { grid-template-columns: 38px minmax(0, 1fr); }
   .steps > li::before { font-size: 28px; }
@@ -191,23 +201,25 @@ footer p { max-width: 62em; margin: 14px auto 0; }
 }
 @media (max-width: 360px) { .top .button { display: none; } }
 
-/* Movement */
+/* Movement. Everything plays once: the Dock when the page has loaded, the rest when it scrolls into view. */
 @keyframes rise { from { translate: 0 175%; } }
 @keyframes bounce { 50% { transform: translateY(-48%); } }
 @keyframes pop { from { transform: scale(.7) translateY(30%); opacity: 0; } }
+@keyframes part { from { transform: translateY(0) rotateX(32deg) rotateZ(0deg); scale: .9; } }
+@keyframes aside { from { transform: none; animation-timing-function: ease-in; } 50% { transform: translate(50%, 24%); animation-timing-function: ease-out; } }
+@keyframes hop { from { transform: none; animation-timing-function: ease-in; } 50% { transform: translate(-50%, -74%) scale(1.14); animation-timing-function: ease-out; } }
+@keyframes badge { from { scale: 0; } 65% { scale: 1.3; } }
+@keyframes show { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  .stage:not(.manual) .monitor .dock { animation: rise 1s cubic-bezier(.2, .9, .25, 1) .6s both; }
-  .film .frame { scale: calc(.9 + .1 * var(--arrival, 1)); }
-  .sequence.pinned::after { content: ""; display: block; height: 68svh; }
-  .pinned .story { position: sticky; top: var(--pin-top); }
-  .pinned .lines { display: grid; }
-  .pinned .lines p { grid-area: 1 / 1; margin: 0; }
-  .pinned .order { opacity: calc(1 - var(--notified, 0)); }
-  .pinned .unread { opacity: var(--notified, 1); }
-  .twins > div { rotate: calc(9deg * (1 - var(--spread, 1))); scale: calc(.9 + .1 * var(--spread, 1)); }
-  .twins svg:nth-child(4) { transform: translate(calc(117.045% * var(--swap, 0)), calc(28% * var(--arc, 0))); }
-  .twins svg:nth-child(5) { transform: translate(calc(-117.045% * var(--swap, 0)), calc(-85% * var(--arc, 0))) scale(calc(1 + .14 * var(--arc, 0))); }
-  .twins > div::after { opacity: var(--badge, 1); transform: scale(calc(var(--badge, 1) * (1 + .34 * sin(var(--badge, 1) * 180deg)))); }
+  .stage:not(.manual) .monitor .dock { animation: rise 1s cubic-bezier(.2, .9, .25, 1) .35s both var(--go, paused); }
+  .frame.wait { scale: .92; transition: scale 1s cubic-bezier(.2, .8, .2, 1); }
+  .frame.play { scale: 1; }
+  .wait .twins > div { animation: part 1.1s cubic-bezier(.3, .7, .2, 1) .1s both var(--go, paused); }
+  .wait .twins span:nth-child(4) { animation: aside .8s 1.3s both var(--go, paused); }
+  .wait .twins span:nth-child(5) { animation: hop .8s 1.3s both var(--go, paused); }
+  .wait .twins b { animation: badge .45s ease-out 2.3s both var(--go, paused); }
+  .wait .unread { animation: show .5s 2.3s both var(--go, paused); }
+  .ready, .play { --go: running; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

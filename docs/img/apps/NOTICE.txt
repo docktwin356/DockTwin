@@ -1,0 +1,2 @@
+These app icons belong to Apple Inc. They show what a Mac's Dock looks like
+and are not covered by the MIT license of this project.

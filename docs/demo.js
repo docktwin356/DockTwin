@@ -4,16 +4,18 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
 // The two screens at the top of the page: one list of apps, two docks.
 // Nothing here talks to a server.
 (() => {
+  const icons = new URL('img/apps/', document.currentScript.src).href;
+  const icon = id => `<img src="${icons}${id}.webp" width="160" height="160" alt="" draggable="false">`;
   const de = document.documentElement.lang === 'de';
   const T = de ? {
-    apps: ['Dateien', 'Web', 'Mail', 'Fotos', 'Musik', 'Notizen', 'Kalender'], trash: 'Papierkorb',
+    apps: ['Finder', 'Safari', 'Nachrichten', 'Mail', 'Fotos', 'Musik', 'Notizen'], trash: 'Papierkorb',
     on: 'Probier es aus: Tippe auf ein Symbol oder zieh es aus dem Dock.',
     off: 'Ohne DockTwin gibt es nur ein Dock.', move: 'Dock verschieben',
     removed: n => `${n} ist aus beiden Docks weg.`, removed1: n => `${n} ist aus dem Dock weg.`, undo: 'Zurücklegen',
     drop: 'Entfernen', close: n => `${n} schließen`, dock: ['Dock auf dem Monitor', 'Dock auf dem MacBook'],
     copied: 'Kopiert', failed: 'Bitte markieren und kopieren'
   } : {
-    apps: ['Files', 'Web', 'Mail', 'Photos', 'Music', 'Notes', 'Calendar'], trash: 'Trash',
+    apps: ['Finder', 'Safari', 'Messages', 'Mail', 'Photos', 'Music', 'Notes'], trash: 'Trash',
     on: 'Try it: tap an icon or drag it out of the Dock.',
     off: 'Without DockTwin there is only one Dock.', move: 'Move the Dock',
     removed: n => `${n} is gone from both Docks.`, removed1: n => `${n} is gone from the Dock.`, undo: 'Put it back',
@@ -45,7 +47,18 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, {threshold: .3}).observe(video);
   }
 
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  // Each picture moves once, when it scrolls into view.
+  function once(el, part) {
+    if (!el || calm) return;
+    el.classList.add('wait');
+    const watch = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { el.classList.add('play'); watch.disconnect(); }
+    }, {threshold: part});
+    watch.observe(el);
+  }
+  once(document.querySelector('.film .frame'), .4);
+  once(document.querySelector('.story'), .7);
+
   const stage = document.querySelector('.stage');
   const header = document.querySelector('.top');
   const menu = header.querySelector('.menu');
@@ -71,118 +84,14 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       menu.focus();
     }
   });
-  const illustration = document.querySelector('.twins');
-  const sequence = document.querySelector('.sequence');
-  const story = document.querySelector('.story');
-  const segment = (progress, from, to) => ease(clamp((progress - from) / (to - from)));
-
-  const clamp = n => Math.min(1, Math.max(0, n));
-  const ease = n => n * n * (3 - 2 * n);
-  const items = [...document.querySelectorAll('.film .frame')].map(el => ({el}));
-  let layout, frame = 0, lastTime = 0, visualY = 0;
-
-  // Read layout only when its dimensions change. offsetTop ignores reveal transforms.
-  function measure() {
-    const height = innerHeight;
-    const storyHeight = story?.offsetHeight || 0;
-    const pin = !motion.matches && storyHeight + 124 < height;
-    const pinTop = Math.max(90, (height + 56 - storyHeight) / 2);
-    if (sequence) {
-      sequence.classList.toggle('pinned', pin);
-      sequence.style.setProperty('--pin-top', pinTop + 'px');
-    }
-    for (const item of items) {
-      let top = item.el.offsetTop;
-      for (let parent = item.el.offsetParent; parent; parent = parent.offsetParent) {
-        top += parent.offsetTop + parent.clientTop;
-      }
-      item.top = top;
-      item.range = height * .7;
-    }
-    const start = height - Math.min(75, storyHeight * .12);
-    const end = pin ? pinTop - height * .64 : Math.min(105, height - storyHeight * .75);
-    return {
-      height, max: Math.max(0, document.documentElement.scrollHeight - height),
-      sceneStart: sequence ? sequence.getBoundingClientRect().top + scrollY - start : 0,
-      sceneLength: Math.max(1, start - end)
-    };
-  }
-
-  function write(el, key, value) {
-    const next = String(Math.round(value * 10000) / 10000);
-    if (el.style.getPropertyValue(key) !== next) el.style.setProperty(key, next);
-  }
-
-  function paintScroll(now) {
-    frame = 0;
-    const reset = !layout;
-    if (reset) layout = measure();
-    const {height, max, sceneStart, sceneLength} = layout;
-    const y = Math.max(0, Math.min(max, scrollY));
-    const still = motion.matches;
-    // Smooth only the artwork. Native scrolling and focus stay direct.
-    const delta = y - visualY;
-    if (reset || still || Math.abs(delta) > height * .75 || Math.abs(delta) < .25) {
-      visualY = y;
-    } else {
-      const elapsed = lastTime ? Math.min(48, now - lastTime) : 16;
-      visualY += delta * (1 - Math.exp(-elapsed / 46));
-      queueScroll();
-    }
-    lastTime = frame ? now : 0;
-    if (illustration) {
-      const progress = still ? 1 : clamp((visualY - sceneStart) / sceneLength);
-      const swap = segment(progress, .30, .71);
-      write(illustration, '--spread', segment(progress, 0, .35));
-      write(illustration, '--swap', swap);
-      write(illustration, '--arc', Math.sin(swap * Math.PI));
-      write(illustration, '--badge', segment(progress, .69, .94));
-      write(story, '--notified', segment(progress, .66, .84));
-    }
-    for (const {el, top, range} of items) {
-      write(el, '--arrival', still ? 1 : ease(clamp((height + visualY - top) / range)));
-    }
-  }
-  function queueScroll() {
-    if (!frame) frame = requestAnimationFrame(paintScroll);
-  }
-  function invalidate() {
-    layout = null;
-    queueScroll();
-  }
-  addEventListener('scroll', queueScroll, {passive: true});
-  addEventListener('resize', invalidate);
-  addEventListener('pageshow', invalidate);
-  motion.addEventListener('change', invalidate);
-  document.addEventListener('toggle', invalidate, true);
-  if ('ResizeObserver' in window) {
-    const observer = new ResizeObserver(invalidate);
-    for (const el of [document.body, stage, story]) if (el) observer.observe(el);
-  }
-  paintScroll(performance.now());
   if (!stage) return;
 
-  const tile = c => `<rect width="64" height="64" rx="14.5" fill="${c}"/><rect width="64" height="64" rx="14.5" fill="url(#sheen)"/>`;
-  const art = [
-    ['#3b82f0', '<path d="M13 22a4 4 0 0 1 4-4h9l5 5h16a4 4 0 0 1 4 4v17a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4z" fill="#fff"/><path d="M13 30h38" stroke="#3b82f0" stroke-width="2.5"/>'],
-    ['#12a5b5', '<g fill="none" stroke="#fff" stroke-width="3.4"><circle cx="32" cy="32" r="18"/><ellipse cx="32" cy="32" rx="8" ry="18"/><path d="M14 32h36"/></g>'],
-    ['#f2695c', '<rect x="12" y="18" width="40" height="28" rx="5" fill="#fff"/><path d="m14 22 18 14 18-14" fill="none" stroke="#f2695c" stroke-width="3.4" stroke-linejoin="round"/>'],
-    ['#8b5cf0', '<path d="M12 47 26 27l10 13 6-7 10 14z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="43" cy="21" r="5.5" fill="#ffe07a"/>'],
-    ['#e44c8f', '<g fill="#fff"><path d="M25 18 48 13v7l-23 5z"/><path d="M24 18h4v26h-4zM44 14h4v25h-4z"/><ellipse cx="21.500" cy="45" rx="7" ry="5.500"/><ellipse cx="41.500" cy="40" rx="7" ry="5.500"/></g>'],
-    ['#f4b92e', '<rect x="15" y="13" width="34" height="38" rx="5" fill="#fff"/><path d="M22 24h20M22 32h20M22 40h12" stroke="#d1991a" stroke-width="3.200" stroke-linecap="round"/>'],
-    ['#2ea866', '<rect x="13" y="15" width="38" height="36" rx="6" fill="#fff"/><path d="M13 21a6 6 0 0 1 6-6h26a6 6 0 0 1 6 6v5H13z" fill="#14663b"/><g fill="#2ea866"><circle cx="23" cy="34" r="3"/><circle cx="32" cy="34" r="3"/><circle cx="41" cy="34" r="3"/><circle cx="23" cy="43" r="3"/><circle cx="32" cy="43" r="3"/></g>']
-  ];
-  const APPS = art.map(([c, g], i) => ({ id: 'a' + i, name: T.apps[i], color: c, svg: `<svg viewBox="0 0 64 64" aria-hidden="true">${tile(c)}${g}</svg>`, badge: i === 2 ? 3 : 0 }));
-  const trashSVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M13 14h38l-5 42a5 5 0 0 1-5 4.500H23a5 5 0 0 1-5-4.500z" fill="#fff" fill-opacity=".5" stroke="#fff" stroke-opacity=".85" stroke-width="2"/><ellipse cx="32" cy="14" rx="19.500" ry="4.500" fill="#fff" fill-opacity=".75"/><path d="m25 25 2 27M32 25v27M39 25l-2 27" stroke="#fff" stroke-opacity=".7" stroke-width="2"/></svg>';
+  const APPS = ['finder', 'safari', 'messages', 'mail', 'photos', 'music', 'notes'].map((id, i) => ({ id, name: T.apps[i], badge: id === 'mail' ? 3 : 0 }));
 
-  document.body.insertAdjacentHTML('afterbegin', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient></svg>');
-
-  // The illustration uses the same icons as the interactive screens.
-  const twins = document.querySelector('.twins');
-  for (const layer of twins.children) {
-    layer.innerHTML = APPS.slice(0, 5).map(a => a.svg).join('');
+  // The picture further down: the same Dock twice.
+  for (const dock of document.querySelectorAll('.twins > div')) {
+    dock.innerHTML = ['finder', 'safari', 'mail', 'photos', 'music'].map(id => `<span>${icon(id)}${id === 'mail' ? '<b>1</b>' : ''}</span>`).join('');
   }
-
 
   let list = APPS.map(a => a.id);          // what is in the Dock, for both screens
   const open = new Map();                  // app id -> screen index
@@ -197,7 +106,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     d.className = 'dock';
     d.setAttribute('role', 'group');
     d.setAttribute('aria-label', T.dock[n]);
-    d.innerHTML = `<span class="rule"></span><button class="app" type="button" data-trash>${trashSVG}<span class="name">${T.trash}</span></button>`;
+    d.innerHTML = `<span class="rule"></span><button class="app" type="button" data-trash>${icon('trash')}<span class="name">${T.trash}</span></button>`;
     scr.append(d);
     d.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !drag) magnify(d, e.clientX); });
     d.addEventListener('pointerleave', () => magnify(d, null));
@@ -207,7 +116,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   function button(id, n) {
     const a = app(id), b = document.createElement('button');
     b.type = 'button'; b.className = 'app'; b.dataset.id = id;
-    b.innerHTML = `${a.svg}${a.badge ? `<span class="badge" aria-hidden="true">${a.badge}</span>` : ''}<span class="name">${a.name}</span>`;
+    b.innerHTML = `${icon(id)}${a.badge ? `<span class="badge" aria-hidden="true">${a.badge}</span>` : ''}<span class="name">${a.name}</span>`;
     b.addEventListener('click', e => { if (b.dataset.dragged) { delete b.dataset.dragged; e.preventDefault(); } else tap(id, n, b); });
     b.addEventListener('keydown', e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(id); docks[n].querySelector('.app').focus(); } });
     b.addEventListener('pointerdown', e => lift(e, b, id, n));
@@ -224,7 +133,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       for (const id of [...list].reverse()) {
         let b = d.querySelector(`[data-id="${id}"]:not(.gone)`);
         if (!b) { b = button(id, n); d.insertBefore(b, next); }
-        b.dataset.open = open.has(id);
+        b.dataset.open = id === 'finder' || open.has(id);
         next = b;
       }
       d.hidden = !(twin || home === n);
@@ -244,7 +153,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   function magnify(d, x) {
     const all = [...d.querySelectorAll('.app:not(.gone)')];
     if (x === null || calm) { all.forEach(b => b.style.removeProperty('--s')); return; }
-    const base = parseFloat(getComputedStyle(d).height) / 1.34;
+    const base = parseFloat(getComputedStyle(d).height) / 1.17;
     const boxes = all.map(b => b.getBoundingClientRect());
     all.forEach((b, i) => {
       const t = Math.min(1, Math.abs(x - (boxes[i].left + boxes[i].width / 2)) / (base * 2.7));
@@ -264,9 +173,8 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     const a = app(id), w = document.createElement('section'), i = APPS.indexOf(a);
     w.className = 'win'; w.dataset.win = id; w.setAttribute('aria-label', a.name);
     w.style.left = 6 + (i * 13) % 42 + '%'; w.style.top = 9 + (i * 7) % 20 + '%';
-    const head = document.createElement('header'), x = document.createElement('button'), body = document.createElement('div');
-    x.type = 'button'; x.setAttribute('aria-label', T.close(a.name)); x.addEventListener('click', () => closeWin(id));
-    head.append(x, a.name); body.style.background = a.color; w.append(head, body);
+    w.innerHTML = `<header><button type="button" aria-label="${T.close(a.name)}"></button><i></i><i></i><span>${a.name}</span></header><div>${icon(id)}</div>`;
+    w.querySelector('button').addEventListener('click', () => closeWin(id));
     screens[n].insertBefore(w, docks[n]);
   }
   function closeWin(id) {
@@ -277,7 +185,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
 
   function remove(id) {
     const at = list.indexOf(id);
-    if (at < 0) return;
+    if (at < 0 || id === 'finder') return;     // the Finder always stays in the Dock
     closeWin(id);
     const before = undo ? undo : [...list];
     list.splice(at, 1);
@@ -289,14 +197,14 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   // Dragging an icon out of the dock, like in the app
   let drag = null;
   function lift(e, b, id, n) {
-    if (e.button !== 0 || !e.isPrimary) return;
+    if (e.button !== 0 || !e.isPrimary || id === 'finder') return;
     const start = { x: e.clientX, y: e.clientY };
     b.setPointerCapture(e.pointerId);
     const move = ev => {
       if (!drag) {
         if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 9) return;
         const g = document.createElement('div');
-        g.className = 'ghost'; g.innerHTML = `${app(id).svg}<span>${T.drop}</span>`;
+        g.className = 'ghost'; g.innerHTML = `${icon(id)}<span>${T.drop}</span>`;
         document.body.append(g);
         drag = { g }; b.classList.add('lifted'); magnify(docks[n], null);
       }
@@ -332,4 +240,5 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     toggle.addEventListener(event, takeControl, {once: true});
   }
   render(); tellState();
+  Promise.allSettled([...stage.querySelectorAll('img')].map(i => i.decode())).then(() => stage.classList.add('ready'));
 })();

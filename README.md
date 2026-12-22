@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://docktwin356.github.io/DockTwin/"><img src="docs/img/social-preview.png" width="100%" alt="DockTwin · Your Mac’s Dock on both screens. A MacBook and external monitor showing the same Dock."></a>
+  <a href="https://docktwin356.github.io/DockTwin/"><img src="docs/img/social-preview.png" width="100%" alt="Dock Twin 356. Your Mac’s Dock on every display. A MacBook and an external monitor showing the same Dock."></a>
 </p>
 
 <h1 align="center">DockTwin for macOS</h1>
