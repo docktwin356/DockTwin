@@ -25,9 +25,7 @@ Your pointer is on the big screen, but the Dock is on your MacBook. **DockTwin**
 Move an app in your Mac’s Dock and it moves on both screens. Badges, running indicators and minimized windows follow along. On a touch monitor, tap to open an app or hold for its menu.
 
 <p align="center">
-  <img src="assets/demo-before-after.gif" width="300" alt="Before and after: no Dock on the monitor, then DockTwin's Dock appears there">
-  &nbsp;&nbsp;
-  <img src="assets/demo-touch.gif" width="300" alt="DockTwin on a touch monitor: tap to open an app, hold for the menu">
+  <img src="assets/docktwin-recording.webp" width="720" alt="Recording of DockTwin: the pointer opens Notes, moves along the Dock and quits Notes from the menu">
 </p>
 
 [Ask a question or share your monitor setup](https://github.com/docktwin356/DockTwin/discussions)
@@ -182,4 +180,4 @@ Danach DockTwin unter *Datenschutz & Sicherheit → Bedienungshilfen* einschalte
 
 ---
 
-MIT License. DockTwin is not affiliated with Apple. macOS and Dock are trademarks of Apple Inc.
+MIT License. DockTwin is not affiliated with Apple. macOS and Dock are trademarks of Apple Inc. The app icons and the wallpaper shown in the pictures belong to Apple and are not covered by the MIT License.
