@@ -147,6 +147,8 @@ main > .get { padding-block: var(--room); }
 .guide article { max-width: 680px; margin-inline: auto; text-align: left; }
 .guide h2 { margin-top: clamp(40px, 5vw, 60px); font-size: clamp(25px, 2.6vw, 32px); line-height: 1.2; }
 .guide article p { margin-top: 12px; color: var(--soft); }
+.guide article ol { margin-top: 12px; padding-left: 1.3em; color: var(--soft); }
+.guide article li + li { margin-top: 8px; }
 .guide article b { color: var(--ink); }
 .guide article a, details a { color: var(--action); }
 .steps, .ask { max-width: 780px; margin-inline: auto; text-align: left; }

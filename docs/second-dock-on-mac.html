@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Second Dock on Mac: show the Dock on two monitors</title>
-<meta name="description" content="macOS shows the Dock on one display only. How to move it to your other monitor, and how to get a second Dock with the free app DockTwin.">
+<title>Second Dock on Mac: show the Dock on both screens</title>
+<meta name="description" content="macOS shows the Dock on one display only. How to get it on both screens for free, move it to your other monitor, or keep it in one place.">
 <link rel="canonical" href="https://docktwin356.github.io/DockTwin/second-dock-on-mac.html">
 <link rel="alternate" hreflang="en" href="https://docktwin356.github.io/DockTwin/second-dock-on-mac.html">
 <link rel="alternate" hreflang="de" href="https://docktwin356.github.io/DockTwin/de/zweites-dock-am-mac.html">
@@ -16,14 +16,14 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Dock Twin 356">
-<meta property="og:title" content="Second Dock on Mac: show the Dock on two monitors">
-<meta property="og:description" content="macOS shows the Dock on one display only. How to move it to your other monitor, and how to get a second Dock with the free app DockTwin.">
+<meta property="og:title" content="Second Dock on Mac: show the Dock on both screens">
+<meta property="og:description" content="macOS shows the Dock on one display only. How to get it on both screens for free, move it to your other monitor, or keep it in one place.">
 <meta property="og:url" content="https://docktwin356.github.io/DockTwin/second-dock-on-mac.html">
 <meta property="og:image" content="https://docktwin356.github.io/DockTwin/img/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <script src="demo.js?v=14" defer></script>
 
 
@@ -40,19 +40,25 @@
   <main>
     <h1>A second Dock on your Mac</h1>
     <section class="part guide">
-      <p>macOS has one Dock, even with two displays. You can move it back and forth. Or you add a second one with DockTwin.</p>
+      <p>macOS has one Dock, even with two displays. macOS 27 has not changed that. You can move it, or add a second one with DockTwin.</p>
       <figure><picture><source srcset="img/second-dock-mac-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/second-dock-mac.webp" width="1600" height="635" alt="A monitor and a MacBook, both with the same Mac Dock at the bottom of the screen"></picture></figure>
       <article>
-        <h2>Two Docks at the same time</h2>
+        <h2>Show the Dock on both screens</h2>
         <p>That is what DockTwin is for. The free Mac app puts a live copy of your Dock on your second monitor: same apps, same order, same red badges. Your real Dock stays where it is.</p>
-        <p>It works with three or more displays too. You need macOS 14 or later on a Mac with Apple silicon or Intel. <a href="install.html">How to install DockTwin</a></p>
-        <h2>Move the Dock to the other display</h2>
-        <p>Without an extra app, the one Dock can travel. On the other display, push the pointer all the way down and then a little further. After a moment the Dock is there, and it is gone from the first display.</p>
+        <p>With three or more monitors, each one can have its own. You need macOS 14 or later on a Mac with Apple silicon or Intel. <a href="install.html">How to install DockTwin</a></p>
+        <h2>Move the Dock to the other screen</h2>
+        <p>Without an extra app, the one Dock can travel. On the other screen, push the pointer all the way down and then a little further. After a moment the Dock is there, and it is gone from the first display.</p>
         <p>This only works when the Dock sits at the bottom and no other display is arranged below.</p>
         <h2>The Dock won’t move</h2>
         <p>Open <b>System Settings → Desktop &amp; Dock</b> and turn on <b>Displays have separate Spaces</b> under Mission Control. When it is off, the Dock stays on the main display. You may have to log out and back in.</p>
-        <h2>The Dock jumps by itself</h2>
-        <p>Usually the pointer bumped into the bottom edge of the other display. To pin the Dock to the main display, turn the same option off. The menu bar then stays on that display too.</p>
+        <h2>The Dock keeps moving to the other screen</h2>
+        <p>Usually the pointer bumped into the bottom edge there. To keep the Dock on one screen:</p>
+        <ol>
+          <li>Under <b>System Settings → Desktop &amp; Dock</b>, turn off <b>Displays have separate Spaces</b>.</li>
+          <li>Log out and back in.</li>
+          <li>Open <b>System Settings → Displays</b>, click the display that should have the Dock, and set <b>Use as</b> to <b>Main display</b>.</li>
+        </ol>
+        <p>The menu bar then stays on that display too, and windows no longer snap to the screen edges.</p>
         <p>With DockTwin your real Dock keeps its place, even if you bump into the bottom edge of the second display.</p>
       </article>
     </section>
