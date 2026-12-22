@@ -7,15 +7,15 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   const de = document.documentElement.lang === 'de';
   const T = de ? {
     apps: ['Dateien', 'Web', 'Mail', 'Fotos', 'Musik', 'Notizen', 'Kalender'], trash: 'Papierkorb',
-    on: 'Tippe auf ein Symbol, oder zieh eins aus einem der beiden Docks heraus.',
-    off: 'Ohne DockTwin gibt es nur ein Dock. Am unteren Rand des anderen Bildschirms springt es hinüber.', move: 'Dock verschieben',
+    on: 'Probier es aus: Tippe auf ein Symbol oder zieh es aus dem Dock.',
+    off: 'Ohne DockTwin gibt es nur ein Dock.', move: 'Dock verschieben',
     removed: n => `${n} ist aus beiden Docks weg.`, removed1: n => `${n} ist aus dem Dock weg.`, undo: 'Zurücklegen',
     drop: 'Entfernen', close: n => `${n} schließen`, dock: ['Dock auf dem Monitor', 'Dock auf dem MacBook'],
     copied: 'Kopiert', failed: 'Bitte markieren und kopieren'
   } : {
     apps: ['Files', 'Web', 'Mail', 'Photos', 'Music', 'Notes', 'Calendar'], trash: 'Trash',
-    on: 'Tap an icon, or drag one out of either Dock.',
-    off: 'Without DockTwin there is one Dock. Touch the bottom edge of the other screen and it jumps over.', move: 'Move the Dock',
+    on: 'Try it: tap an icon or drag it out of the Dock.',
+    off: 'Without DockTwin there is only one Dock.', move: 'Move the Dock',
     removed: n => `${n} is gone from both Docks.`, removed1: n => `${n} is gone from the Dock.`, undo: 'Put it back',
     drop: 'Remove', close: n => `Close ${n}`, dock: ['Dock on the monitor', 'Dock on the MacBook'],
     copied: 'Copied', failed: 'Select and copy it'
@@ -30,9 +30,20 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     });
   }
 
-  const video = document.querySelector('.real video');
+  const video = document.querySelector('.film video');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (video && calm) { video.autoplay = false; video.pause(); }
+  if (video) {                             // plays while it is in view; the button stops it for good
+    const button = video.parentElement.querySelector('.pause'), stop = button.getAttribute('aria-label');
+    let wanted = !calm, seen = false;
+    const run = () => {
+      if (wanted && seen) video.play().catch(e => { if (e.name === 'NotAllowedError') { wanted = false; run(); } }); else video.pause();
+      button.classList.toggle('paused', !wanted);
+      button.setAttribute('aria-label', wanted ? stop : button.dataset.play);
+    };
+    video.controls = false; button.hidden = false;
+    button.addEventListener('click', () => { wanted = !wanted; run(); });
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, {threshold: .3}).observe(video);
+  }
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const stage = document.querySelector('.stage');
@@ -60,22 +71,14 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       menu.focus();
     }
   });
-  const intro = document.querySelector('.intro');
   const illustration = document.querySelector('.twins');
   const sequence = document.querySelector('.sequence');
   const story = document.querySelector('.story');
-  const monitor = stage?.querySelector('.monitor');
   const segment = (progress, from, to) => ease(clamp((progress - from) / (to - from)));
-  const chapters = [...document.querySelectorAll('.steps li, .what dt')];
-  const reveals = [...document.querySelectorAll(
-    '.try, .device, .controls, .steps li, .reels > a, .what dt, .what dd, details, main > .get, footer .slab'
-  )];
 
   const clamp = n => Math.min(1, Math.max(0, n));
   const ease = n => n * n * (3 - 2 * n);
-  const items = reveals.map(el => ({
-    el, chapter: chapters.includes(el), device: el.classList.contains('device')
-  }));
+  const items = [...document.querySelectorAll('.film .frame')].map(el => ({el}));
   let layout, frame = 0, lastTime = 0, visualY = 0;
 
   // Read layout only when its dimensions change. offsetTop ignores reveal transforms.
@@ -83,7 +86,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     const height = innerHeight;
     const storyHeight = story?.offsetHeight || 0;
     const pin = !motion.matches && storyHeight + 124 < height;
-    const pinTop = Math.max(90, (height - storyHeight) / 2);
+    const pinTop = Math.max(90, (height + 56 - storyHeight) / 2);
     if (sequence) {
       sequence.classList.toggle('pinned', pin);
       sequence.style.setProperty('--pin-top', pinTop + 'px');
@@ -94,16 +97,14 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
         top += parent.offsetTop + parent.clientTop;
       }
       item.top = top;
-      item.range = Math.min(height * .34, item.device ? 320 : 180);
+      item.range = height * .7;
     }
     const start = height - Math.min(75, storyHeight * .12);
     const end = pin ? pinTop - height * .64 : Math.min(105, height - storyHeight * .75);
     return {
       height, max: Math.max(0, document.documentElement.scrollHeight - height),
-      introHeight: intro?.offsetHeight || 1,
       sceneStart: sequence ? sequence.getBoundingClientRect().top + scrollY - start : 0,
-      sceneLength: Math.max(1, start - end),
-      mirrorStart: stage ? stage.getBoundingClientRect().top + scrollY + monitor.offsetHeight - height : 0
+      sceneLength: Math.max(1, start - end)
     };
   }
 
@@ -116,10 +117,10 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     frame = 0;
     const reset = !layout;
     if (reset) layout = measure();
-    const {height, max, introHeight, sceneStart, sceneLength, mirrorStart} = layout;
+    const {height, max, sceneStart, sceneLength} = layout;
     const y = Math.max(0, Math.min(max, scrollY));
     const still = motion.matches;
-    // Smooth only the artwork. Native scrolling, focus and the progress line stay direct.
+    // Smooth only the artwork. Native scrolling and focus stay direct.
     const delta = y - visualY;
     if (reset || still || Math.abs(delta) > height * .75 || Math.abs(delta) < .25) {
       visualY = y;
@@ -129,8 +130,6 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       queueScroll();
     }
     lastTime = frame ? now : 0;
-    write(header, '--read', max ? y / max : 0);
-    if (intro) write(intro, '--travel', still ? 0 : ease(clamp(visualY / introHeight)));
     if (illustration) {
       const progress = still ? 1 : clamp((visualY - sceneStart) / sceneLength);
       const swap = segment(progress, .30, .71);
@@ -138,14 +137,10 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       write(illustration, '--swap', swap);
       write(illustration, '--arc', Math.sin(swap * Math.PI));
       write(illustration, '--badge', segment(progress, .69, .94));
-      write(story, '--ordered', segment(progress, .25, .48));
       write(story, '--notified', segment(progress, .66, .84));
-      write(stage, '--mirror', still ? 1 : segment(visualY - mirrorStart, -75, Math.min(165, height * .2)));
     }
-    for (const {el, top, range, chapter, device} of items) {
-      const distance = height + (device ? visualY : y) - top;
-      write(el, '--arrival', still ? 1 : ease(clamp(distance / range)));
-      if (chapter) write(el, '--chapter', segment(distance - height * .36, -50, 90));
+    for (const {el, top, range} of items) {
+      write(el, '--arrival', still ? 1 : ease(clamp((height + visualY - top) / range)));
     }
   }
   function queueScroll() {
@@ -162,7 +157,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   document.addEventListener('toggle', invalidate, true);
   if ('ResizeObserver' in window) {
     const observer = new ResizeObserver(invalidate);
-    for (const el of [document.body, intro, stage, story]) if (el) observer.observe(el);
+    for (const el of [document.body, stage, story]) if (el) observer.observe(el);
   }
   paintScroll(performance.now());
   if (!stage) return;

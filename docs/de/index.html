@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mac-Dock auf beiden Monitoren anzeigen | DockTwin</title>
+<title>Dock Twin 356 | Mac-Dock auf jedem Bildschirm</title>
 <meta name="description" content="Kostenlose Mac-App, die eine Live-Kopie deines Docks auf dem zweiten Bildschirm zeigt. Gleiche Apps, gleiches Aussehen, auch für Touchscreens. Open Source, ab macOS 14.">
 <link rel="canonical" href="https://docktwin356.github.io/DockTwin/de/">
 <link rel="alternate" hreflang="en" href="https://docktwin356.github.io/DockTwin/">
@@ -11,24 +11,26 @@
 <link rel="alternate" hreflang="x-default" href="https://docktwin356.github.io/DockTwin/">
 <link rel="icon" type="image/png" href="../img/favicon-64.png">
 <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
-<meta name="theme-color" content="#f8f8f6">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta property="og:locale" content="de_DE">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="DockTwin">
-<meta property="og:title" content="Mac-Dock auf beiden Monitoren anzeigen | DockTwin">
+<meta property="og:site_name" content="Dock Twin 356">
+<meta property="og:title" content="Dock Twin 356 | Mac-Dock auf jedem Bildschirm">
 <meta property="og:description" content="Kostenlose Open-Source-App, die eine Live-Kopie des Mac-Docks auf deinem zweiten Bildschirm zeigt. Auch für Touchscreens.">
 <meta property="og:url" content="https://docktwin356.github.io/DockTwin/de/">
 <meta property="og:image" content="https://docktwin356.github.io/DockTwin/img/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="../style.css?v=11">
-<script src="../demo.js?v=11" defer></script>
+<link rel="stylesheet" href="../style.css?v=12">
+<script src="../demo.js?v=12" defer></script>
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
  "@type": "SoftwareApplication",
  "name": "DockTwin",
+ "alternateName": "Dock Twin 356",
  "description": "Kostenlose Mac-App, die eine Live-Kopie deines Docks auf dem zweiten Bildschirm zeigt. Gleiche Apps, gleiches Aussehen, auch für Touchscreens. Open Source, ab macOS 14.",
  "operatingSystem": "macOS 14 or later",
  "applicationCategory": "UtilitiesApplication",
@@ -59,50 +61,51 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="./"><img src="../img/logo-256.png" alt="" width="34" height="34">DockTwin</a>
+    <a class="brand" href="./"><img src="../img/logo-256.png" alt="" width="28" height="28">Dock Twin 356</a>
     <button class="menu" hidden aria-controls="sections" aria-expanded="false">Menü<i aria-hidden="true"></i></button>
     <nav id="sections" aria-label="Hauptnavigation"><a href="app.html">Die App</a><a href="install.html">Installation</a><a href="videos.html">Videos</a><a href="faq.html">Fragen</a></nav>
-    <a class="lang" href="../" hreflang="en" lang="en" aria-label="English">EN</a>
+    <a class="button" href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Laden</a>
   </header>
   <main>
-    <div class="intro">
-    <div class="open">
-      <h1>Dein Mac-Dock auf beiden Bildschirmen.</h1>
-      <p>Mit DockTwin öffnest du Apps direkt am großen Monitor. Das Dock auf deinem MacBook bleibt, wo es ist.</p>
-      <div class="get"><a class="button" href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Kostenlos für Mac laden</a><a href="install.html">Installation →</a></div>
-      <small>Ab macOS 14 · Apple Silicon und Intel · Open Source</small>
-    </div>
-    <figure>
-        <video src="../img/docktwin-recording.mp4" poster="../img/docktwin-recording.jpg" width="1280" height="1004" muted loop playsinline controls preload="metadata" aria-label="Bildschirmaufnahme von DockTwin: Der Zeiger fährt über das Dock, öffnet Notizen und hält Musik für das Menü gedrückt"></video>
-        <figcaption>Bildschirmaufnahme von DockTwin mit Beispiel-Apps. Die Notiz im Fenster ist gestellt.</figcaption>
+    <section class="intro">
+      <h1>Dock Twin 356 <span>Dein Mac-Dock auf jedem Bildschirm.</span></h1>
+      <div class="get"><a class="button" href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Kostenlos laden</a><a class="more" href="app.html">Mehr zur App</a></div>
+      <div class="stage" role="group" aria-label="Zum Ausprobieren: ein Monitor und ein MacBook mit Dock">
+        <figure class="device monitor"><div class="screen"></div><div class="foot"></div></figure>
+        <figure class="device laptop"><div class="screen"></div><div class="base"></div></figure>
+      </div>
+      <div class="controls">
+        <button class="switch" type="button" role="switch" aria-checked="false"><i></i>DockTwin</button>
+        <p class="hint" aria-live="polite"></p>
+      </div>
+    </section>
+    <section class="film tile">
+      <h2>So sieht es auf dem Mac aus.</h2>
+      <figure>
+        <div class="frame"><video src="../img/docktwin-recording.mp4" poster="../img/docktwin-recording.jpg" width="1280" height="1004" muted loop playsinline controls preload="metadata" aria-label="Bildschirmaufnahme von DockTwin: Der Zeiger fährt über das Dock, öffnet Notizen und hält Musik für das Menü gedrückt"></video><button class="pause" type="button" hidden aria-label="Aufnahme anhalten" data-play="Aufnahme abspielen"></button></div>
+        <figcaption>Aufnahme von DockTwin mit Beispiel-Apps.</figcaption>
       </figure>
-    </div>
-    <h2 class="try">Probier’s hier aus.</h2>
-    <div class="stage" role="group" aria-label="Zum Ausprobieren: ein Monitor und ein MacBook mit Dock">
-      <figure class="device monitor"><div class="screen"></div><div class="foot"></div><figcaption>Dein zweiter Monitor</figcaption></figure>
-      <figure class="device laptop"><div class="screen"></div><div class="base"></div><figcaption>Dein MacBook</figcaption></figure>
-    </div>
-    <div class="controls">
-      <button class="switch" type="button" role="switch" aria-checked="false"><i></i>DockTwin</button>
-      <p class="hint" aria-live="polite"></p>
-    </div>
+    </section>
     <section class="sequence">
       <div class="story">
+        <h2>Eine Reihenfolge für beide Docks.</h2>
         <div class="twins" aria-hidden="true"><div></div><div></div></div>
-        <div>
-          <h2>Eine Reihenfolge für beide Docks.</h2>
-          <p class="order">Verschiebst du Musik neben Mail, zieht das zweite Dock mit.</p>
-          <p class="unread">Eine neue Mail? Die rote Zahl erscheint auf beiden Bildschirmen.</p>
-          <a href="app.html">Alle Funktionen →</a></div>
+        <div class="lines"><p class="order">Verschiebst du Musik neben Mail, zieht das andere Dock mit.</p><p class="unread">Kommt eine Mail, siehst du die rote Zahl auf beiden Bildschirmen.</p></div>
       </div>
+    </section>
+    <section class="tile">
+      <h2>Kostenlos und offen.</h2>
+      <p>DockTwin kostet nichts und sammelt keine Daten. <span>Den Code kannst du auf <a href="https://github.com/docktwin356/DockTwin">GitHub</a> lesen.</span></p>
+      <div class="get"><a class="button" href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Kostenlos laden</a><a class="more" href="install.html">So installierst du es</a></div>
+      <small>Ab macOS 14, für Apple Silicon und Intel.</small>
     </section>
   </main>
 </div>
 
 <footer>
 
-  <nav class="slab"><a href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Laden</a><a href="https://github.com/docktwin356/DockTwin">GitHub</a><a href="https://github.com/docktwin356/DockTwin/discussions">Austausch</a><a href="https://github.com/docktwin356/DockTwin/releases">Neuigkeiten</a><a href="https://www.instagram.com/dock_twin_356/">Instagram</a><a href="../" hreflang="en" lang="en">English</a></nav>
-  <p>DockTwin 1.4.0 ist kostenlos und Open Source (MIT-Lizenz). Stimme und Musik in den Instagram-Videos sind mit elevenlabs.io gemacht. Keine Verbindung zu Apple. Mac, macOS und Dock sind Marken von Apple Inc.</p>
+  <nav><a href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Laden</a><a href="https://github.com/docktwin356/DockTwin">GitHub</a><a href="https://github.com/docktwin356/DockTwin/discussions">Austausch</a><a href="https://github.com/docktwin356/DockTwin/releases">Neuigkeiten</a><a href="https://www.instagram.com/dock_twin_356/">Instagram</a><a href="../" hreflang="en" lang="en">English</a></nav>
+  <p>DockTwin 1.4.0 ist kostenlos und Open Source (MIT-Lizenz). Keine Verbindung zu Apple. Mac, macOS und Dock sind Marken von Apple Inc.</p>
 </footer>
 </body>
 </html>
