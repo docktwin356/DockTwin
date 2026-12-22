@@ -1,14 +1,26 @@
 name: macOS build
 
 on:
+  # Only changes that can affect the app need a Mac.
   pull_request:
+    paths: &app
+      - 'Sources/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'assets/AppIcon.icns'
+      - 'install.sh'
+      - 'uninstall.sh'
+      - '.github/workflows/build.yml'
   push:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - 'marketing/**'
-      - '*.md'
+    paths: *app
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Kind of Mac to build on
+        type: choice
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
 
 permissions:
   contents: read
@@ -18,8 +30,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # When no Mac is free, GitHub gives up after 15 minutes and reports a failure.
+  # Cancel before that, so a failed run always means a real problem.
+  mac-available:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the run if no Mac starts it within ten minutes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 40); do
+            sleep 15
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+              --jq '.jobs[] | select(.name == "build") | .status') || status=unknown
+            case "$status" in
+              in_progress|completed) echo "Mac found, build is $status."; exit 0 ;;
+            esac
+          done
+          # Nothing waits between the last look and this line, so a build that just started is safe.
+          if [ "$status" = queued ]; then
+            echo "::notice::GitHub had no Mac available, so nothing was tested. Run this workflow again later."
+            gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true
+          fi
+
   build:
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 30
     steps:
       - name: Check out source
