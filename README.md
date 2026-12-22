@@ -2,7 +2,7 @@
   <a href="https://docktwin356.github.io/DockTwin/"><img src="docs/img/social-preview.png" width="100%" alt="Dock Twin 356. Your Mac’s Dock on every display. A MacBook and an external monitor showing the same Dock."></a>
 </p>
 
-<h1 align="center">DockTwin for macOS</h1>
+<h1 align="center">Dock Twin 356: a second Dock for your Mac</h1>
 
 <p align="center">
   <a href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip"><b>Download free for Mac</b></a> ·
@@ -20,7 +20,7 @@
   <a href="https://github.com/docktwin356/DockTwin/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/docktwin356/DockTwin/total?color=f5becd"></a>
 </p>
 
-Your pointer is on the big screen, but the Dock is on your MacBook. **DockTwin** keeps a live copy on your second display so you can open apps and switch windows right there.
+Your pointer is on the big screen, but the Dock is on your MacBook. **DockTwin** keeps a live copy on your second display so you can open apps and switch windows right there. macOS itself shows only one Dock, see [how to get a second Dock on a Mac](https://docktwin356.github.io/DockTwin/second-dock-on-mac.html).
 
 Move an app in your Mac’s Dock and it moves on both screens. Badges, running indicators and minimized windows follow along. On a touch monitor, tap to open an app or hold for its menu.
 
@@ -155,9 +155,9 @@ If DockTwin is useful to you, a ⭐ on GitHub helps other people find it.
 
 ---
 
-## Deutsch
+## Deutsch: zweites Dock am Mac
 
-**DockTwin** zeigt dein Mac-Dock zusätzlich auf deinem zweiten Bildschirm, damit du ein Dock auf beiden Monitoren hast. Es ist eine Live-Kopie: gleiche Apps, gleiche Reihenfolge, gleiche Punkte und Kennzeichen, gleiche Einstellungen, gleiches Glas. Kostenlos, Open Source, für macOS 14 und neuer (Apple Silicon und Intel).
+**DockTwin** (Dock Twin 356) zeigt dein Mac-Dock zusätzlich auf deinem zweiten Bildschirm, damit du ein Dock auf beiden Monitoren hast. Mehr dazu: [Zweites Dock am Mac](https://docktwin356.github.io/DockTwin/de/zweites-dock-am-mac.html). Es ist eine Live-Kopie: gleiche Apps, gleiche Reihenfolge, gleiche Punkte und Kennzeichen, gleiche Einstellungen, gleiches Glas. Kostenlos, Open Source, für macOS 14 und neuer (Apple Silicon und Intel).
 
 **Installieren:** Im Terminal
 
