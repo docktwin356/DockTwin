@@ -59,12 +59,11 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
 
     function lights(out) {                 // out: only the film is lit
       if (on === out) return;
-      const here = document.activeElement === document.body || cinema.contains(document.activeElement);
       on = out; arrived = half; last = -1;
       cinema.classList.add('fade'); cinema.classList.toggle('on', out);
       tint.forEach((m, i) => { m.content = out ? '#000' : tints[i]; });
       clearInterval(clock); cinema.classList.remove('slow');
-      if (!out) { film.controls = false; if (keys && here) start.focus({preventScroll: true}); return; }
+      if (!out) { film.controls = false; if (keys) start.focus({preventScroll: true}); return; }
       clock = setInterval(() => { cinema.classList.toggle('slow', !film.paused && film.currentTime === last); last = film.currentTime; }, 500);
       if (keys) film.focus({preventScroll: true});
       const r = picture.getBoundingClientRect(), near = r.top < innerHeight * .7 && r.bottom > innerHeight * .3;
@@ -107,11 +106,12 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       if (n === 'pointerdown') keys = false;
       if (on && (n === 'pointerdown' || (film.currentTime > 2 && was && was !== spot))) film.controls = true;
     });
-    document.addEventListener('focusin', e => { if (on && !cinema.contains(e.target)) close(); });
+    document.addEventListener('focusin', e => { if (on && !cinema.contains(e.target)) { keys = false; close(); } });
     document.addEventListener('keydown', e => {
       if (!on) return;
-      keys = true;
+      if (!e.metaKey) keys = true;
       if (e.key === 'Escape') close();
+      if (e.key === 'Tab' && !cinema.contains(document.activeElement)) { e.preventDefault(); film.controls = true; film.focus({preventScroll: true}); }
       if (e.key !== ' ' || document.activeElement === off) return;
       e.preventDefault(); film.controls = true;
       const was = film.paused;             // while the film has the focus, some browsers do it themselves
