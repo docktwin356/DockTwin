@@ -47,6 +47,94 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, {threshold: .3}).observe(video);
   }
 
+  // The trailer. Scrolling to it plays one silent glimpse, starting it turns the lights out on the whole page.
+  const cinema = document.querySelector('.cinema');
+  if (cinema) {
+    const picture = cinema.querySelector('.picture'), film = picture.querySelector('video'), start = picture.querySelector('.start');
+    const phone = matchMedia('(max-width: 700px) and (pointer: coarse)');
+    const tint = document.querySelectorAll('meta[name="theme-color"]'), tints = [...tint].map(m => m.content);
+    const full = () => document.fullscreenElement || film.webkitDisplayingFullscreen;
+    let on = false, half = false, arrived = false, clock = 0, last = -1;      // half: at least half of the picture is in view
+
+    function lights(out) {                 // out: only the film is lit
+      if (on === out) return;
+      const focused = cinema.contains(document.activeElement);
+      on = out; arrived = half; last = -1;
+      cinema.classList.add('fade'); cinema.classList.toggle('on', out);
+      tint.forEach((m, i) => { m.content = out ? '#000' : tints[i]; });
+      clearInterval(clock); cinema.classList.remove('slow');
+      if (!out) { film.controls = false; if (focused) start.focus({preventScroll: true}); return; }
+      clock = setInterval(() => { cinema.classList.toggle('slow', !film.paused && film.currentTime === last); last = film.currentTime; }, 500);
+      film.focus({preventScroll: true});
+      const r = picture.getBoundingClientRect(), near = r.top < innerHeight * .7 && r.bottom > innerHeight * .3;
+      const centre = behavior => on && picture.scrollIntoView({block: 'center', behavior});
+      if (near && !calm) centre('smooth'); else setTimeout(centre, calm ? 0 : 600, 'instant');   // from further away, move while it is dark
+    }
+    function close() { film.pause(); lights(false); }
+    function roll(e) {
+      if (e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      film.controls = !e.detail;           // by keyboard at once. By hand they come with the first movement, so nothing covers the first scene
+      film.play().catch(error => { if (error.name !== 'AbortError') close(); });
+      if (phone.matches && film.requestFullscreen) film.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {});
+    }
+    film.controls = false; film.removeAttribute('poster'); start.hidden = false; cinema.classList.add('live');
+    start.addEventListener('pointerenter', () => { film.preload = 'auto'; }, {once: true});
+    picture.addEventListener('click', e => { if (!on && !e.target.closest('a')) roll(e); });
+    document.querySelector('.more.play')?.addEventListener('click', roll);
+    film.addEventListener('play', () => lights(true));
+    film.addEventListener('ended', () => {
+      if (document.fullscreenElement) document.exitFullscreen(); else if (full()) film.webkitExitFullscreen();
+      lights(false);
+      cinema.classList.add('seen'); start.textContent = start.dataset.again; picture.querySelector('.button').hidden = false;
+    });
+    film.addEventListener('webkitendfullscreen', () => { if (phone.matches) close(); });
+    document.addEventListener('fullscreenchange', () => {
+      if (!on || full()) return;
+      if (phone.matches) close(); else picture.scrollIntoView({block: 'center', behavior: 'instant'});
+    });
+    cinema.addEventListener('click', e => { if (on && !picture.contains(e.target)) close(); });
+    for (const n of ['pointermove', 'pointerdown']) cinema.addEventListener(n, e => {
+      if (on && (n === 'pointerdown' || (film.currentTime > 2 && (e.movementX || e.movementY)))) film.controls = true;
+    });
+    document.addEventListener('focusin', e => { if (on && !cinema.contains(e.target)) close(); });
+    document.addEventListener('keydown', e => {
+      if (!on) return;
+      if (e.key === 'Escape') close();
+      if (e.key !== ' ' || document.activeElement.tagName === 'BUTTON') return;
+      e.preventDefault(); film.controls = true;
+      const was = film.paused;             // while the film has the focus, some browsers do it themselves
+      if (!e.repeat) setTimeout(() => { if (film.paused === was) { if (was) film.play(); else film.pause(); } });
+    }, true);
+    new IntersectionObserver(seen => {     // whoever scrolls on gets the light back
+      half = seen.at(-1).intersectionRatio >= .5;
+      if (half) arrived = true; else if (on && arrived && !full()) close();
+    }, {threshold: .5}).observe(picture);
+
+    new IntersectionObserver(([e]) => document.querySelector('.top').classList.toggle('dim', e.isIntersecting), {rootMargin: '0px 0px -96% 0px'}).observe(cinema);
+
+    if (!calm && !navigator.connection?.saveData) {
+      picture.insertAdjacentHTML('beforeend', `<video class="glimpse" src="${new URL('../trailer-glimpse.mp4', icons)}" muted playsinline disablepictureinpicture preload="none" tabindex="-1" aria-hidden="true"></video>`);
+      const glimpse = picture.lastElementChild;
+      picture.classList.add('moving');     // dark until it runs
+      const rest = () => {                 // its last frame is the still picture
+        watch.disconnect(); glimpse.pause(); glimpse.classList.remove('lit'); picture.classList.remove('moving');
+        setTimeout(() => glimpse.remove(), 1000);
+      };
+      const watch = new IntersectionObserver(seen => {
+        const e = seen.at(-1);
+        if (e.isIntersecting) glimpse.preload = 'auto';
+        if (e.intersectionRatio < .6) return;
+        watch.disconnect();
+        const late = setTimeout(rest, 3000);
+        glimpse.play().then(() => { clearTimeout(late); cinema.classList.add('fade'); glimpse.classList.add('lit'); }, rest);
+      }, {threshold: [0, .6]});
+      glimpse.addEventListener('ended', rest);
+      film.addEventListener('play', rest, {once: true});
+      watch.observe(picture);
+    }
+  }
+
   // Each picture moves once, when it scrolls into view.
   function once(el, part) {
     if (!el || calm) return;

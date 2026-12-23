@@ -23,9 +23,9 @@
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <link rel="preload" as="image" href="img/macos-wallpaper.webp">
-<script src="demo.js?v=14" defer></script>
+<script src="demo.js?v=15" defer></script>
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -44,6 +44,16 @@
  "downloadUrl": "https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip",
  "image": "https://docktwin356.github.io/DockTwin/img/social-preview.png",
  "screenshot": "https://docktwin356.github.io/DockTwin/img/docktwin-recording.jpg",
+ "video": {
+  "@type": "VideoObject",
+  "name": "Dock Twin 356: the trailer",
+  "description": "A MacBook has a Dock, the monitor next to it has none. Then the Dock lifts off the MacBook, splits in two and lands on the monitor as well. In the end every display shows the same Dock.",
+  "thumbnailUrl": "https://docktwin356.github.io/DockTwin/img/trailer.webp",
+  "uploadDate": "2026-12-23T14:30:00+01:00",
+  "duration": "PT44S",
+  "contentUrl": "https://docktwin356.github.io/DockTwin/img/trailer-en.mp4",
+  "inLanguage": "en"
+ },
  "license": "https://opensource.org/licenses/MIT",
  "isAccessibleForFree": true,
  "inLanguage": [
@@ -74,7 +84,7 @@
   <main>
     <section class="intro">
       <h1>Dock Twin 356 <span>Your Mac’s Dock on every display.</span></h1>
-      <div class="get"><a class="button" href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Download for free</a><a class="more" href="app.html">More about the app</a></div>
+      <div class="get"><a class="button" href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip">Download for free</a><a class="more play" href="#trailer">Watch the trailer</a><a class="more" href="app.html">More about the app</a></div>
       <div class="stage" role="group" aria-label="Try it: a monitor and a MacBook with a Dock">
         <figure class="device monitor"><div class="screen"></div><div class="foot"></div></figure>
         <figure class="device laptop"><div class="screen"></div><div class="base"></div></figure>
@@ -83,6 +93,14 @@
         <button class="switch" type="button" role="switch" aria-checked="false"><i></i>DockTwin</button>
         <p class="hint" aria-live="polite"></p>
       </div>
+    </section>
+    <section class="cinema" id="trailer">
+      <h2>Lights down. Sound up.</h2>
+      <div class="picture">
+        <video src="img/trailer-en.mp4" poster="img/trailer.webp" width="1920" height="804" controls disablepictureinpicture preload="none" aria-label="Trailer for Dock Twin 356, 44 seconds, with music. A MacBook has a Dock, the monitor next to it has none. Then the Dock lifts off the MacBook, splits in two and lands on the monitor as well. In the end every display shows the same Dock."></video>
+        <div class="get"><a class="button" href="https://github.com/docktwin356/DockTwin/releases/latest/download/DockTwin.zip" hidden>Download for free</a><button class="start" type="button" hidden data-again="Watch it again">Watch the trailer</button></div>
+      </div>
+      <button class="lights" type="button">Lights on</button>
     </section>
     <section class="film tile">
       <h2>This is how it looks on a Mac.</h2>

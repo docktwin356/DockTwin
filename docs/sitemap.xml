@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
   <url>
     <loc>https://docktwin356.github.io/DockTwin/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://docktwin356.github.io/DockTwin/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://docktwin356.github.io/DockTwin/de/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://docktwin356.github.io/DockTwin/"/>
   </url>
   <url>
     <loc>https://docktwin356.github.io/DockTwin/de/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://docktwin356.github.io/DockTwin/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://docktwin356.github.io/DockTwin/de/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://docktwin356.github.io/DockTwin/"/>
@@ -58,17 +58,33 @@
   </url>
   <url>
     <loc>https://docktwin356.github.io/DockTwin/videos.html</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://docktwin356.github.io/DockTwin/videos.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://docktwin356.github.io/DockTwin/de/videos.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://docktwin356.github.io/DockTwin/videos.html"/>
+    <video:video>
+      <video:thumbnail_loc>https://docktwin356.github.io/DockTwin/img/trailer.webp</video:thumbnail_loc>
+      <video:title>Dock Twin 356: the trailer</video:title>
+      <video:description>A MacBook has a Dock, the monitor next to it has none. Then the Dock lifts off the MacBook, splits in two and lands on the monitor as well. In the end every display shows the same Dock.</video:description>
+      <video:content_loc>https://docktwin356.github.io/DockTwin/img/trailer-en.mp4</video:content_loc>
+      <video:duration>44</video:duration>
+      <video:publication_date>2026-12-23T14:30:00+01:00</video:publication_date>
+    </video:video>
   </url>
   <url>
     <loc>https://docktwin356.github.io/DockTwin/de/videos.html</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://docktwin356.github.io/DockTwin/videos.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://docktwin356.github.io/DockTwin/de/videos.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://docktwin356.github.io/DockTwin/videos.html"/>
+    <video:video>
+      <video:thumbnail_loc>https://docktwin356.github.io/DockTwin/img/trailer.webp</video:thumbnail_loc>
+      <video:title>Dock Twin 356: der Trailer</video:title>
+      <video:description>Ein MacBook hat ein Dock, der Monitor daneben hat keins. Dann löst sich das Dock vom MacBook, verdoppelt sich und landet auch auf dem Monitor. Am Ende steht auf jedem Bildschirm dasselbe Dock.</video:description>
+      <video:content_loc>https://docktwin356.github.io/DockTwin/img/trailer-de.mp4</video:content_loc>
+      <video:duration>44</video:duration>
+      <video:publication_date>2026-12-23T14:30:00+01:00</video:publication_date>
+    </video:video>
   </url>
   <url>
     <loc>https://docktwin356.github.io/DockTwin/faq.html</loc>

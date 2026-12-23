@@ -32,10 +32,11 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em;
 .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 28px; min-height: 56px; }
 .top::before {
   content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1;
-  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  background: color-mix(in srgb, var(--paper) 82%, transparent); transition: background-color .3s;
   -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8);
 }
 .top [hidden] { display: none; }
+.top.dim { --paper: #000; --ink: #f5f5f7; --soft: #a1a1a6; color: var(--ink); }
 .brand { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; font-size: 19px; font-weight: 650; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
 .top nav { display: flex; gap: 28px; font-size: 14px; }
 .top nav a { padding: 8px 0; color: var(--soft); text-decoration: none; white-space: nowrap; }
@@ -49,6 +50,7 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em;
 .more { color: var(--action); text-decoration: none; }
 .more:hover { text-decoration: underline; }
 .more::after { content: "\203a"; content: "\203a" / ""; margin-left: .3em; }
+.more.play::after { display: inline-block; width: .55em; height: .64em; margin-left: .45em; }
 
 /* Sections: centred, with plenty of room, every second one on a quiet tile */
 main > section { padding-block: var(--room); text-align: center; }
@@ -113,6 +115,39 @@ main > .intro { padding-block: clamp(36px, 3.1vw, 48px) clamp(72px, 8vw, 112px);
 .hint button { padding: 0; border: 0; background: none; color: var(--action); font: inherit; cursor: pointer; }
 .hint button:hover { text-decoration: underline; text-underline-offset: .2em; }
 
+/* The trailer has a dark room of its own. Starting it turns the lights out on the whole page. */
+main > .cinema { position: relative; z-index: 0; padding-block: clamp(64px, 8vw, 116px) 0; color: #f5f5f7; transition: z-index 0s var(--fade); --fade: 0s; }
+main > .fade { --fade: .9s; }      /* not from the start: Safari may run the script before it has these styles, and everything would fade in */
+.cinema::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: #000; }
+.cinema::after { content: ""; position: fixed; inset: 0; z-index: 1; background: #000; opacity: 0; visibility: hidden; transition: opacity var(--fade), visibility 0s var(--fade); }
+.picture { --wide: min(100vw, (100svh - 76px) * 2.388); position: relative; z-index: 2; width: var(--wide); margin: clamp(4px, 1.4vw, 24px) calc(50% - var(--wide) / 2) 0; aspect-ratio: 1920 / 804; background: #000 url("img/trailer.webp") center / cover; }
+.picture.moving, .on .picture { background-image: none; }
+.live:not(.on) .picture { cursor: pointer; }
+.picture video { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity var(--fade); }
+.picture video::-webkit-media-controls-start-playback-button { display: none; -webkit-appearance: none; }
+.picture .glimpse { position: absolute; inset: 0; opacity: 0; }
+.picture .glimpse.lit { opacity: 1; }
+.picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0000 64%, #000); pointer-events: none; transition: opacity var(--fade); }
+.live:not(.on) .picture > :first-child { opacity: 0; }
+.picture video:fullscreen { object-fit: contain; }
+.picture [hidden] { display: none; }
+.picture .get { position: absolute; z-index: 1; inset: auto 0 clamp(18px, 9%, 64px); transition: opacity .3s, visibility 0s; }
+.start { display: inline-flex; align-items: center; gap: 11px; padding: 13px 26px 13px 23px; border: 0; border-radius: 40px; background: #f5f5f7; color: #1d1d1f; font: inherit; font-weight: 600; cursor: pointer; }
+.start::before, .more.play::after { content: ""; width: 12px; height: 14px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.start:hover { background: #fff; }
+.seen .start { background: #ffffff2e; color: #f5f5f7; }
+.lights { position: fixed; z-index: 3; top: 10px; right: clamp(8px, 1.6vw, 22px); min-height: 44px; padding: 0 14px; border: 0; background: none; color: #a1a1a6; font: inherit; font-size: 15px; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity var(--fade), visibility 0s var(--fade), color .2s; }
+.lights:hover { color: #f5f5f7; }
+.cinema.on { z-index: 30; transition-delay: 0s; }
+.on::after, .on .lights { opacity: 1; visibility: visible; transition-delay: 0s; }
+.on .picture video { outline: none; }
+.on .picture .glimpse, .on .picture::after { opacity: 0; }
+.on .get { opacity: 0; visibility: hidden; transition-delay: 0s, .3s; }
+.picture::before { content: ""; position: absolute; z-index: 1; inset: calc(50% - 17px) auto auto calc(50% - 17px); width: 34px; height: 34px; border: 3px solid #ffffff3d; border-top-color: #f5f5f7; border-radius: 50%; opacity: 0; pointer-events: none; }
+.on.slow .picture::before { opacity: 1; transition: opacity .3s .7s; animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+:root:has(.cinema.on) { color-scheme: dark; }
+
 /* The real recording */
 .film .frame { position: relative; width: min(100%, 940px, 104svh); margin: clamp(36px, 4.5vw, 64px) auto 0; }
 .film video { display: block; width: 100%; height: auto; border-radius: clamp(14px, 1.8vw, 24px); }
@@ -137,6 +172,7 @@ main > .intro { padding-block: clamp(36px, 3.1vw, 48px) clamp(72px, 8vw, 112px);
 /* Other pages */
 main > h1 { padding-block: clamp(56px, 7vw, 104px) clamp(40px, 5vw, 72px); text-align: center; }
 main > .part { padding-block: 0; }
+main > .cinema + .part { padding-top: clamp(72px, 8vw, 112px); }
 main > .get { padding-block: var(--room); }
 .part .frame { margin-top: 0; }
 .what { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(36px, 4.6vw, 64px) clamp(40px, 7vw, 104px); margin-top: var(--room); text-align: left; }
@@ -197,6 +233,9 @@ footer p { max-width: 62em; margin: 14px auto 0; }
   .top nav a { padding: 12px 0; font-size: 17px; }
 }
 @media (max-width: 620px) {
+  .cinema:not(.on) .picture { aspect-ratio: 16 / 10.6; }
+  .picture video { object-position: 34%; }
+  .picture { background-position: 34%; }
   .stage { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .monitor .screen { aspect-ratio: 16 / 10.6; }
   .laptop { width: 80%; margin: 0 auto; }
