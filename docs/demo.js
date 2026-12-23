@@ -13,14 +13,16 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     off: 'Ohne DockTwin gibt es nur ein Dock.', move: 'Dock verschieben',
     removed: n => `${n} ist aus beiden Docks weg.`, removed1: n => `${n} ist aus dem Dock weg.`, undo: 'Zurücklegen',
     drop: 'Entfernen', close: n => `${n} schließen`, dock: ['Dock auf dem Monitor', 'Dock auf dem MacBook'],
-    copied: 'Kopiert', failed: 'Bitte markieren und kopieren'
+    copied: 'Kopiert', failed: 'Bitte markieren und kopieren',
+    play: ['Trailer anhalten', 'Trailer abspielen'], sound: ['Ton einschalten', 'Ton ausschalten'], full: 'Vollbild'
   } : {
     apps: ['Finder', 'Safari', 'Messages', 'Mail', 'Photos', 'Music', 'Notes'], trash: 'Trash',
     on: 'Try it: tap an icon or drag it out of the Dock.',
     off: 'Without DockTwin there is only one Dock.', move: 'Move the Dock',
     removed: n => `${n} is gone from both Docks.`, removed1: n => `${n} is gone from the Dock.`, undo: 'Put it back',
     drop: 'Remove', close: n => `Close ${n}`, dock: ['Dock on the monitor', 'Dock on the MacBook'],
-    copied: 'Copied', failed: 'Select and copy it'
+    copied: 'Copied', failed: 'Select and copy it',
+    play: ['Pause the trailer', 'Play the trailer'], sound: ['Turn on sound', 'Turn off sound'], full: 'Full screen'
   };
 
   for (const b of document.querySelectorAll('[data-copy]')) {
@@ -47,103 +49,118 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, {threshold: .3}).observe(video);
   }
 
-  // The trailer. Scrolling to it plays one silent glimpse, starting it turns the lights out on the whole page.
+  // The trailer. Scrolled to, it opens over the whole window and starts by itself, without sound: for that, browsers want a click first.
+  // Scrolled past, it goes dark and waits.
   const cinema = document.querySelector('.cinema');
   if (cinema) {
-    const picture = cinema.querySelector('.picture'), film = picture.querySelector('video');
-    const start = picture.querySelector('.start'), off = cinema.querySelector('.lights');
+    const picture = cinema.querySelector('.picture'), film = picture.querySelector('video'), start = picture.querySelector('.start');
     const tint = document.querySelectorAll('meta[name="theme-color"]'), tints = [...tint].map(m => m.content);
-    const full = () => document.fullscreenElement || film.webkitDisplayingFullscreen;
-    let on = false, half = false, arrived = false, keys = false, phone = false, clock = 0, last = -1, spot = '';
-    // half: at least half of the picture is in view. keys: the last thing touched was the keyboard, so the focus has to follow
+    picture.insertAdjacentHTML('beforeend', `<div class="remote"><button class="pause" type="button"></button><button class="sound" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M2 7.6h3L9.2 4v12L5 12.4H2z"/><path class="waves" d="M12.3 7.4a3.7 3.7 0 0 1 0 5.2M14.8 5a7.2 7.2 0 0 1 0 10"/><path class="cross" d="m12.8 7.8 4.4 4.4m0-4.4-4.4 4.4"/></svg><span></span></button><button class="full" type="button" aria-label="${T.full}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4m5 0h4v4m0 5v4h-4m-5 0h-4v-4"/></svg></button></div>`);
+    const [stop, sound, full] = picture.lastElementChild.children;
+    let wanted = !calm && !navigator.connection?.saveData;   // the film should run whenever somebody is here
+    let here = false, open = false, begun = false, dark = false;   // here: the section covers the middle of the window. dark: the still picture is off
+    let quiet = true;                      // silent because of the browser, not because somebody chose it
+    let level = 10, ramp = 0, clock = 0, last = -1;
 
-    function lights(out) {                 // out: only the film is lit
-      if (on === out) return;
-      on = out; arrived = half; last = -1;
-      cinema.classList.add('fade'); cinema.classList.toggle('on', out);
-      tint.forEach((m, i) => { m.content = out ? '#000' : tints[i]; });
+    function show() {
+      const had = document.activeElement, c = cinema.classList;
+      if (!open && !wanted) dark = false;
+      for (const [name, on] of Object.entries({begun, dark, run: open && begun && wanted, invite: !wanted && !(open && begun)})) c.toggle(name, on);
+      document.querySelector('.top').classList.toggle('dim', open);
+      tint.forEach((m, i) => { m.content = open ? '#000' : tints[i]; });
+      stop.classList.toggle('paused', !wanted); stop.setAttribute('aria-label', T.play[+!wanted]);
+      sound.classList.toggle('off', film.muted); sound.lastElementChild.textContent = T.sound[+!film.muted]; sound.setAttribute('aria-label', T.sound[+!film.muted]);
+      if (open && begun && had === start) stop.focus({preventScroll: true});      // a button that goes away hands the focus on
+      if (c.contains('invite') && had.closest('.remote')) start.focus({preventScroll: true});
+    }
+    function room() {                      // from its place in the page to the whole window, or back
+      const was = picture.getBoundingClientRect(), round = getComputedStyle(picture).borderRadius;
+      picture.getAnimations().forEach(a => a.cancel());
+      cinema.classList.toggle('open', open);
+      if (calm) return;
+      const box = open ? {left: 0, top: 0, width: innerWidth, height: innerHeight} : cinema.getBoundingClientRect();
+      const x = was.left - box.left + (was.width - box.width) / 2, y = was.top - box.top + (was.height - box.height) / 2;
+      picture.animate([{transform: `translate(${x}px, ${y}px) scale(${was.width / box.width})`, borderRadius: round}, {}], {duration: 800, easing: 'cubic-bezier(.3, .7, .2, 1)'});
+    }
+    function fade(step) {                  // the sound comes and goes with the picture
+      clearInterval(ramp);
+      ramp = setInterval(() => {
+        level = Math.min(10, Math.max(0, level + step)); film.volume = level / 10;
+        if (level % 10) return;
+        clearInterval(ramp); if (step < 0) film.pause();
+      }, 50);
+    }
+    function run() {
+      const was = open; open = here && (wanted || open);     // it stays open while it is paused and after the end
+      if (open !== was) room();
+      show();
       clearInterval(clock); cinema.classList.remove('slow');
-      if (!out) { film.controls = false; if (keys) start.focus({preventScroll: true}); return; }
-      clock = setInterval(() => { cinema.classList.toggle('slow', !film.paused && film.currentTime === last); last = film.currentTime; }, 500);
-      if (keys) film.focus({preventScroll: true});
-      const r = picture.getBoundingClientRect(), near = r.top < innerHeight * .7 && r.bottom > innerHeight * .3;
-      const centre = behavior => on && picture.scrollIntoView({block: 'center', behavior});
-      if (near && !calm) centre('smooth'); else setTimeout(centre, calm ? 0 : 600, 'instant');   // from further away, move while it is dark
+      if (here && wanted) {
+        fade(1);
+        clock = setInterval(() => { cinema.classList.toggle('slow', film.currentTime === last); last = film.currentTime; }, 500);
+        film.play().catch(e => {
+          if (e.name !== 'NotAllowedError') return;
+          if (film.muted) wanted = false; else film.muted = quiet = true;         // not without a click, or not with sound
+          run();
+        });
+      } else if (open) film.pause(); else if (!film.paused) fade(-1);
     }
-    function close() {
-      film.pause();
-      if (document.fullscreenElement) document.exitFullscreen(); else if (full()) film.webkitExitFullscreen();
-      lights(false);
-    }
-    function back() {                      // from full screen. On a phone that is the way out, elsewhere the film goes on in the page
-      if (!on) return;
-      if (phone) close(); else picture.scrollIntoView({block: 'center', behavior: 'instant'});
-    }
-    function roll(e) {
-      if (e.metaKey || e.ctrlKey) return;
-      e.preventDefault();
-      film.controls = keys = !e.detail;    // by keyboard at once. By hand they come with the first movement, so nothing covers the first scene
+    function roll() {                      // started by hand, so with sound, unless somebody has turned it off
+      if (quiet) film.muted = quiet = false;
       if (film.error || (film.readyState === 2 && !film.ended)) { const at = film.currentTime; film.load(); film.currentTime = at; }   // the line broke last time
-      film.play().catch(error => { if (error.name !== 'AbortError') close(); });
-      phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
-      if (phone && film.requestFullscreen && !film.webkitSupportsPresentationMode) film.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {});   // an iPhone does it by itself
+      wanted = true; run();
     }
-    film.controls = false; film.removeAttribute('poster'); start.hidden = false; cinema.classList.add('live');
-    start.addEventListener('pointerenter', () => { film.preload = 'auto'; }, {once: true});
-    picture.addEventListener('click', e => { if (!on && !e.target.closest('a')) roll(e); });
-    document.querySelector('.more.play')?.addEventListener('click', roll);
-    film.addEventListener('play', () => lights(true));
-    film.addEventListener('error', close);
+    function go() {                        // from anywhere on the page: it opens at once, and the page follows unseen behind it
+      here = true; roll();
+      setTimeout(() => { if (open) { cinema.scrollIntoView({behavior: 'instant'}); look(); } }, calm ? 0 : 800);
+    }
+    function look() {
+      const r = cinema.getBoundingClientRect();
+      here = !!document.fullscreenElement || (r.top < innerHeight / 2 && r.bottom > innerHeight / 2);
+      run();
+    }
+    function arrive() {                    // somebody who is only rushing past does not get to see it
+      const y = scrollY;
+      setTimeout(() => { if (Math.abs(scrollY - y) > 150) arrive(); else look(); }, 100);
+    }
+    film.controls = false; film.muted = true; film.removeAttribute('poster'); start.hidden = false;
+    picture.getBoundingClientRect();       // the styles first, then .live: otherwise the button fades out while the page appears
+    cinema.classList.add('live'); show();
+    if (wanted) addEventListener('load', () => { film.preload = 'auto'; });
+    start.addEventListener('click', go);
+    picture.addEventListener('click', e => {
+      if (e.target.closest('a, button')) return;
+      if (!open) go(); else if (quiet || !wanted) roll(); else { wanted = false; run(); }
+    });
+    picture.addEventListener('focusout', e => {       // the Tab key moves on to something behind the film
+      const next = e.relatedTarget;
+      if (open && next && !document.fullscreenElement && !picture.contains(next) && !next.closest('.top')) { wanted = here = false; run(); }
+    });
+    stop.addEventListener('click', () => { wanted = !wanted; run(); });
+    sound.addEventListener('click', () => { quiet = false; film.muted = !film.muted; show(); });
+    full.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (picture.requestFullscreen) picture.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {});
+      else film.webkitEnterFullscreen();   // iPhone
+    });
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) cinema.scrollIntoView({behavior: 'instant'}); look(); });
+    let width = innerWidth;
+    addEventListener('resize', () => {     // somebody turns the phone: the page behind the film stays where it was
+      if (open && innerWidth !== width) cinema.scrollIntoView({behavior: 'instant'});
+      width = innerWidth;
+    });
+    document.querySelector('.more.play')?.addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      film.currentTime = 0; go();
+    });
+    film.addEventListener('playing', () => { begun = dark = true; show(); });
+    film.addEventListener('pause', () => { if (film.paused && here && wanted && !film.ended) { wanted = false; run(); } });   // from outside, like a key on the keyboard
     film.addEventListener('ended', () => {
-      close();
-      cinema.classList.add('seen'); start.textContent = start.dataset.again; picture.querySelector('.button').hidden = false;
+      begun = dark = wanted = false; cinema.classList.add('seen'); start.textContent = start.dataset.again; picture.querySelector('.button').hidden = false; run();
     });
-    film.addEventListener('webkitendfullscreen', back);
-    document.addEventListener('fullscreenchange', () => { if (!full()) back(); });
-    cinema.addEventListener('click', e => { if (on && !picture.contains(e.target)) close(); });
-    for (const n of ['pointermove', 'pointerdown']) cinema.addEventListener(n, e => {
-      const was = spot; spot = e.screenX + ' ' + e.screenY;                   // a page sliding under a resting pointer counts as a move, too
-      if (n === 'pointerdown') keys = false;
-      if (on && (n === 'pointerdown' || (film.currentTime > 2 && was && was !== spot))) film.controls = true;
-    });
-    document.addEventListener('focusin', e => { if (on && !cinema.contains(e.target)) { keys = false; close(); } });
-    document.addEventListener('keydown', e => {
-      if (!on) return;
-      if (!e.metaKey) keys = true;
-      if (e.key === 'Escape') close();
-      if (e.key === 'Tab' && !cinema.contains(document.activeElement)) { e.preventDefault(); film.controls = true; film.focus({preventScroll: true}); }
-      if (e.key !== ' ' || document.activeElement === off) return;
-      e.preventDefault(); film.controls = true;
-      const was = film.paused;             // while the film has the focus, some browsers do it themselves
-      if (!e.repeat) setTimeout(() => { if (film.paused === was) { if (was) film.play(); else film.pause(); } });
-    }, true);
-    new IntersectionObserver(seen => {     // whoever scrolls on gets the light back
-      half = seen.at(-1).intersectionRatio >= .5;
-      if (half) arrived = true; else if (on && arrived && !full()) close();
-    }, {threshold: .5}).observe(picture);
-
-    new IntersectionObserver(([e]) => document.querySelector('.top').classList.toggle('dim', e.isIntersecting), {rootMargin: '0px 0px -96% 0px'}).observe(cinema);
-
-    if (!calm && !navigator.connection?.saveData) {
-      picture.insertAdjacentHTML('beforeend', `<video class="glimpse" src="${new URL('../trailer-glimpse.mp4', icons)}" muted playsinline disablepictureinpicture preload="none" tabindex="-1" aria-hidden="true"></video>`);
-      const glimpse = picture.lastElementChild;
-      picture.classList.add('moving');     // dark until it runs
-      const rest = () => {                 // its last frame is the still picture
-        watch.disconnect(); glimpse.pause(); glimpse.classList.remove('lit'); picture.classList.remove('moving');
-        setTimeout(() => glimpse.remove(), 1000);
-      };
-      const watch = new IntersectionObserver(seen => {
-        const e = seen.at(-1);
-        if (e.isIntersecting) glimpse.preload = 'auto';
-        if (e.intersectionRatio < .6) return;
-        watch.disconnect();
-        const late = setTimeout(rest, 3000);
-        glimpse.play().then(() => { clearTimeout(late); cinema.classList.add('fade'); glimpse.classList.add('lit'); }, rest);
-      }, {threshold: [0, .6]});
-      glimpse.addEventListener('ended', rest);
-      film.addEventListener('play', rest, {once: true});
-      watch.observe(picture);
-    }
+    film.addEventListener('error', () => { begun = dark = wanted = false; run(); });
+    new IntersectionObserver(seen => { if (seen.at(-1).isIntersecting) arrive(); else look(); }, {rootMargin: '-50% 0px'}).observe(cinema);
+    new IntersectionObserver(seen => { if (!seen.at(-1).isIntersecting) { dark = false; show(); } }).observe(cinema);
   }
 
   // Each picture moves once, when it scrolls into view.

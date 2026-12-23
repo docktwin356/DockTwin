@@ -29,7 +29,7 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em;
 .wrap { width: min(1120px, 100% - 44px); margin-inline: auto; }
 
 /* Navigation */
-.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 28px; min-height: 56px; }
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 28px; min-height: 56px; transition: opacity .4s; }
 .top::before {
   content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1;
   background: color-mix(in srgb, var(--paper) 82%, transparent); transition: background-color .3s;
@@ -37,6 +37,8 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em;
 }
 .top [hidden] { display: none; }
 .top.dim { --paper: #000; --ink: #f5f5f7; --soft: #a1a1a6; color: var(--ink); }
+body:has(.cinema.run) .top.dim:not(:hover, :focus-within, :has([aria-expanded=true])) { opacity: 0; }
+@media (hover: none) { body:has(.cinema.run) .top.dim:not(:has([aria-expanded=true])) { pointer-events: none; } }
 .brand { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; font-size: 19px; font-weight: 650; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
 .top nav { display: flex; gap: 28px; font-size: 14px; }
 .top nav a { padding: 8px 0; color: var(--soft); text-decoration: none; white-space: nowrap; }
@@ -115,38 +117,38 @@ main > .intro { padding-block: clamp(36px, 3.1vw, 48px) clamp(72px, 8vw, 112px);
 .hint button { padding: 0; border: 0; background: none; color: var(--action); font: inherit; cursor: pointer; }
 .hint button:hover { text-decoration: underline; text-underline-offset: .2em; }
 
-/* The trailer has a dark room of its own. Starting it turns the lights out on the whole page. */
-main > .cinema { position: relative; z-index: 0; padding-block: clamp(64px, 8vw, 116px) 0; color: #f5f5f7; transition: z-index 0s var(--fade); --fade: 0s; }
-main > .fade { --fade: .9s; }      /* not from the start: Safari sometimes showed the lights fading out while the page was still loading */
-.cinema::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: #000; }
-.cinema::after { content: ""; position: fixed; inset: 0; z-index: 1; background: #000; opacity: 0; visibility: hidden; transition: opacity var(--fade), visibility 0s var(--fade); }
-.picture { --wide: min(100vw, (100svh - 76px) * 2.388); position: relative; z-index: 2; width: var(--wide); margin: clamp(4px, 1.4vw, 24px) calc(50% - var(--wide) / 2) 0; aspect-ratio: 1920 / 804; background: #000 url("img/trailer.webp") center / cover; }
-.picture.moving, .on .picture { background-image: none; }
-.live:not(.on) .picture { cursor: pointer; }
-.picture video { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity var(--fade); }
-.picture video::-webkit-media-controls-start-playback-button { display: none; -webkit-appearance: none; }
-.picture .glimpse { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-.picture .glimpse.lit { opacity: 1; }
-.picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0000 64%, #000); pointer-events: none; transition: opacity var(--fade); }
-.live:not(.on) .picture > :first-child { opacity: 0; }
-.picture video:fullscreen { object-fit: contain; }
+/* The trailer. Scrolled to, its dark room opens over the whole window and the film starts. Scrolled past, it goes dark and back to its place. */
+main > .cinema { --ink: #f5f5f7; position: relative; z-index: 10; height: 100vh; height: 100lvh; margin-inline: calc(50% - 50vw); padding: 0; scroll-margin-top: -76px; overflow-anchor: none; color: var(--ink); }      /* no anchor: otherwise the browser scrolls along with the moving picture */
+main > h1:has(+ .cinema) { display: grid; place-content: center; min-height: calc(60svh - 56px); padding-block: 0; }
+.picture { position: absolute; inset: 0; overflow: hidden; background: #000; }
+.picture::before { content: ""; position: absolute; inset: 0; background: url("img/trailer.webp") center / contain no-repeat; }
+.picture video { position: absolute; inset: 0; width: 100%; height: 100%; }
 .picture [hidden] { display: none; }
-.picture .get { position: absolute; z-index: 1; inset: auto 0 clamp(18px, 9%, 64px); transition: opacity .3s, visibility 0s; }
+.live .picture { transform: scale(.86); border-radius: 40px; cursor: pointer; }
+.open .picture { position: fixed; transform: none; border-radius: 0; }
+.live video { opacity: 0; }
+.live .picture::before, .live video { transition: opacity .6s; }
+.open.begun video { opacity: 1; }
+.dark .picture::before { opacity: 0; }
+.picture .get, .remote { position: absolute; z-index: 1; opacity: 0; visibility: hidden; pointer-events: none; }
+.live .get, .remote { transition: opacity .4s, visibility 0s .4s; }
+.live:not(.open.begun) .get { visibility: visible; }      /* not to be seen, but the Tab key gets there: that brings the film into view, and so it starts */
+.invite .get, .open.begun .remote { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.picture .get { inset: auto 0 9%; }
 .start { display: inline-flex; align-items: center; gap: 11px; padding: 13px 26px 13px 23px; border: 0; border-radius: 40px; background: #f5f5f7; color: #1d1d1f; font: inherit; font-weight: 600; cursor: pointer; }
 .start::before, .more.play::after { content: ""; width: 12px; height: 14px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .start:hover { background: #fff; }
 .seen .start { background: #ffffff2e; color: #f5f5f7; }
-.lights { position: fixed; z-index: 3; top: 10px; right: clamp(8px, 1.6vw, 22px); min-height: 44px; padding: 0 14px; border: 0; background: none; color: #a1a1a6; font: inherit; font-size: 15px; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity var(--fade), visibility 0s var(--fade), color .2s; }
-.lights:hover { color: #f5f5f7; }
-.cinema.on { z-index: 30; transition-delay: 0s; }
-.on::after, .on .lights { opacity: 1; visibility: visible; transition-delay: 0s; }
-.picture video { outline-offset: -3px; border-radius: 0; }
-.on .picture .glimpse, .on .picture::after { opacity: 0; }
-.on .get { opacity: 0; visibility: hidden; transition-delay: 0s, .3s; }
-.picture::before { content: ""; position: absolute; z-index: 1; inset: calc(50% - 17px) auto auto calc(50% - 17px); width: 34px; height: 34px; border: 3px solid #ffffff3d; border-top-color: #f5f5f7; border-radius: 50%; opacity: 0; pointer-events: none; }
-.on.slow .picture::before { opacity: 1; transition: opacity .3s .7s; animation: turn 1s linear infinite; }
+.remote { right: clamp(14px, 1.8vw, 28px); bottom: clamp(14px, 1.8vw, 28px); display: flex; gap: 10px; }
+.remote button { position: relative; inset: auto; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #ffffff2e; color: inherit; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.remote button:hover { background: #ffffff42; }
+.remote svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.remote .sound.off { padding: 0 20px 0 15px; background: #f5f5f7; color: #1d1d1f; }
+.sound:not(.off) :is(span, .cross), .sound.off .waves { display: none; }
+.picture::after { content: ""; position: absolute; inset: calc(50% - 17px) auto auto calc(50% - 17px); width: 34px; height: 34px; border: 3px solid #ffffff3d; border-top-color: #f5f5f7; border-radius: 50%; opacity: 0; pointer-events: none; }
+.slow .picture::after { opacity: 1; transition: opacity .3s .7s; animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
-:root:has(.cinema.on) { color-scheme: dark; }
+:root:has(.cinema.open) { color-scheme: dark; }
 
 /* The real recording */
 .film .frame { position: relative; width: min(100%, 940px, 104svh); margin: clamp(36px, 4.5vw, 64px) auto 0; }
@@ -233,9 +235,6 @@ footer p { max-width: 62em; margin: 14px auto 0; }
   .top nav a { padding: 12px 0; font-size: 17px; }
 }
 @media (max-width: 620px) {
-  .cinema:not(.on) .picture { aspect-ratio: 16 / 10.6; }
-  .picture video { object-position: 34%; }
-  .picture { background-position: 34%; }
   .stage { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .monitor .screen { aspect-ratio: 16 / 10.6; }
   .laptop { width: 80%; margin: 0 auto; }
@@ -246,6 +245,11 @@ footer p { max-width: 62em; margin: 14px auto 0; }
   .reels { gap: 24px 12px; }
   .reels > a { font-size: 14px; }
   .reels > a img { border-radius: 10px; }
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  .picture::before { background-size: auto 40svh; background-position: 45% 50%; }
+  .picture .get { inset: calc(50% + 24svh) 0 auto; }
+  .remote { inset: calc(50% + 21vw + 26px) 0 auto; justify-content: center; }
 }
 @media (max-width: 360px) { .top .button { display: none; } }
 
@@ -259,6 +263,7 @@ footer p { max-width: 62em; margin: 14px auto 0; }
 @keyframes badge { from { scale: 0; } 65% { scale: 1.3; } }
 @keyframes show { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
   .stage:not(.manual) .monitor .dock { animation: rise 1s cubic-bezier(.2, .9, .25, 1) .35s both var(--go, paused); }
   .frame.wait { scale: .92; transition: scale 1s cubic-bezier(.2, .8, .2, 1); }
   .frame.play { scale: 1; }
