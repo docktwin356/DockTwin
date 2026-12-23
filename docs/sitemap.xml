@@ -65,7 +65,7 @@
     <video:video>
       <video:thumbnail_loc>https://docktwin356.github.io/DockTwin/img/trailer.webp</video:thumbnail_loc>
       <video:title>Dock Twin 356: the trailer</video:title>
-      <video:description>A MacBook has a Dock, the monitor next to it has none. Then the Dock lifts off the MacBook, splits in two and lands on the monitor as well. In the end every display shows the same Dock.</video:description>
+      <video:description>A MacBook has a Dock. The monitor next to it doesn’t. Then the Dock lifts off the MacBook, splits in two and lands on the monitor as well. In the end every display shows the same Dock.</video:description>
       <video:content_loc>https://docktwin356.github.io/DockTwin/img/trailer-en.mp4</video:content_loc>
       <video:duration>44</video:duration>
       <video:publication_date>2026-12-23T14:30:00+01:00</video:publication_date>

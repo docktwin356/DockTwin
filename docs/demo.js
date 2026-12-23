@@ -50,58 +50,69 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   // The trailer. Scrolling to it plays one silent glimpse, starting it turns the lights out on the whole page.
   const cinema = document.querySelector('.cinema');
   if (cinema) {
-    const picture = cinema.querySelector('.picture'), film = picture.querySelector('video'), start = picture.querySelector('.start');
-    const phone = matchMedia('(max-width: 700px) and (pointer: coarse)');
+    const picture = cinema.querySelector('.picture'), film = picture.querySelector('video');
+    const start = picture.querySelector('.start'), off = cinema.querySelector('.lights');
     const tint = document.querySelectorAll('meta[name="theme-color"]'), tints = [...tint].map(m => m.content);
     const full = () => document.fullscreenElement || film.webkitDisplayingFullscreen;
-    let on = false, half = false, arrived = false, clock = 0, last = -1;      // half: at least half of the picture is in view
+    let on = false, half = false, arrived = false, keys = false, phone = false, clock = 0, last = -1, spot = '';
+    // half: at least half of the picture is in view. keys: the last thing touched was the keyboard, so the focus has to follow
 
     function lights(out) {                 // out: only the film is lit
       if (on === out) return;
-      const focused = cinema.contains(document.activeElement);
+      const here = document.activeElement === document.body || cinema.contains(document.activeElement);
       on = out; arrived = half; last = -1;
       cinema.classList.add('fade'); cinema.classList.toggle('on', out);
       tint.forEach((m, i) => { m.content = out ? '#000' : tints[i]; });
       clearInterval(clock); cinema.classList.remove('slow');
-      if (!out) { film.controls = false; if (focused) start.focus({preventScroll: true}); return; }
+      if (!out) { film.controls = false; if (keys && here) start.focus({preventScroll: true}); return; }
       clock = setInterval(() => { cinema.classList.toggle('slow', !film.paused && film.currentTime === last); last = film.currentTime; }, 500);
-      film.focus({preventScroll: true});
+      if (keys) film.focus({preventScroll: true});
       const r = picture.getBoundingClientRect(), near = r.top < innerHeight * .7 && r.bottom > innerHeight * .3;
       const centre = behavior => on && picture.scrollIntoView({block: 'center', behavior});
       if (near && !calm) centre('smooth'); else setTimeout(centre, calm ? 0 : 600, 'instant');   // from further away, move while it is dark
     }
-    function close() { film.pause(); lights(false); }
+    function close() {
+      film.pause();
+      if (document.fullscreenElement) document.exitFullscreen(); else if (full()) film.webkitExitFullscreen();
+      lights(false);
+    }
+    function back() {                      // from full screen. On a phone that is the way out, elsewhere the film goes on in the page
+      if (!on) return;
+      if (phone) close(); else picture.scrollIntoView({block: 'center', behavior: 'instant'});
+    }
     function roll(e) {
       if (e.metaKey || e.ctrlKey) return;
       e.preventDefault();
-      film.controls = !e.detail;           // by keyboard at once. By hand they come with the first movement, so nothing covers the first scene
+      film.controls = keys = !e.detail;    // by keyboard at once. By hand they come with the first movement, so nothing covers the first scene
+      if (film.error || (film.readyState === 2 && !film.ended)) { const at = film.currentTime; film.load(); film.currentTime = at; }   // the line broke last time
       film.play().catch(error => { if (error.name !== 'AbortError') close(); });
-      if (phone.matches && film.requestFullscreen) film.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {});
+      phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+      if (phone && film.requestFullscreen && !film.webkitSupportsPresentationMode) film.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {});   // an iPhone does it by itself
     }
     film.controls = false; film.removeAttribute('poster'); start.hidden = false; cinema.classList.add('live');
     start.addEventListener('pointerenter', () => { film.preload = 'auto'; }, {once: true});
     picture.addEventListener('click', e => { if (!on && !e.target.closest('a')) roll(e); });
     document.querySelector('.more.play')?.addEventListener('click', roll);
     film.addEventListener('play', () => lights(true));
+    film.addEventListener('error', close);
     film.addEventListener('ended', () => {
-      if (document.fullscreenElement) document.exitFullscreen(); else if (full()) film.webkitExitFullscreen();
-      lights(false);
+      close();
       cinema.classList.add('seen'); start.textContent = start.dataset.again; picture.querySelector('.button').hidden = false;
     });
-    film.addEventListener('webkitendfullscreen', () => { if (phone.matches) close(); });
-    document.addEventListener('fullscreenchange', () => {
-      if (!on || full()) return;
-      if (phone.matches) close(); else picture.scrollIntoView({block: 'center', behavior: 'instant'});
-    });
+    film.addEventListener('webkitendfullscreen', back);
+    document.addEventListener('fullscreenchange', () => { if (!full()) back(); });
     cinema.addEventListener('click', e => { if (on && !picture.contains(e.target)) close(); });
     for (const n of ['pointermove', 'pointerdown']) cinema.addEventListener(n, e => {
-      if (on && (n === 'pointerdown' || (film.currentTime > 2 && (e.movementX || e.movementY)))) film.controls = true;
+      const was = spot; spot = e.screenX + ' ' + e.screenY;                   // a page sliding under a resting pointer counts as a move, too
+      if (n === 'pointerdown') keys = false;
+      if (on && (n === 'pointerdown' || (film.currentTime > 2 && was && was !== spot))) film.controls = true;
     });
     document.addEventListener('focusin', e => { if (on && !cinema.contains(e.target)) close(); });
     document.addEventListener('keydown', e => {
       if (!on) return;
+      keys = true;
       if (e.key === 'Escape') close();
-      if (e.key !== ' ' || document.activeElement.tagName === 'BUTTON') return;
+      if (e.key !== ' ' || document.activeElement === off) return;
       e.preventDefault(); film.controls = true;
       const was = film.paused;             // while the film has the focus, some browsers do it themselves
       if (!e.repeat) setTimeout(() => { if (film.paused === was) { if (was) film.play(); else film.pause(); } });

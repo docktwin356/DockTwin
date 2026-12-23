@@ -117,7 +117,7 @@ main > .intro { padding-block: clamp(36px, 3.1vw, 48px) clamp(72px, 8vw, 112px);
 
 /* The trailer has a dark room of its own. Starting it turns the lights out on the whole page. */
 main > .cinema { position: relative; z-index: 0; padding-block: clamp(64px, 8vw, 116px) 0; color: #f5f5f7; transition: z-index 0s var(--fade); --fade: 0s; }
-main > .fade { --fade: .9s; }      /* not from the start: Safari may run the script before it has these styles, and everything would fade in */
+main > .fade { --fade: .9s; }      /* not from the start: Safari sometimes showed the lights fading out while the page was still loading */
 .cinema::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: #000; }
 .cinema::after { content: ""; position: fixed; inset: 0; z-index: 1; background: #000; opacity: 0; visibility: hidden; transition: opacity var(--fade), visibility 0s var(--fade); }
 .picture { --wide: min(100vw, (100svh - 76px) * 2.388); position: relative; z-index: 2; width: var(--wide); margin: clamp(4px, 1.4vw, 24px) calc(50% - var(--wide) / 2) 0; aspect-ratio: 1920 / 804; background: #000 url("img/trailer.webp") center / cover; }
@@ -125,7 +125,7 @@ main > .fade { --fade: .9s; }      /* not from the start: Safari may run the scr
 .live:not(.on) .picture { cursor: pointer; }
 .picture video { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity var(--fade); }
 .picture video::-webkit-media-controls-start-playback-button { display: none; -webkit-appearance: none; }
-.picture .glimpse { position: absolute; inset: 0; opacity: 0; }
+.picture .glimpse { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .picture .glimpse.lit { opacity: 1; }
 .picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0000 64%, #000); pointer-events: none; transition: opacity var(--fade); }
 .live:not(.on) .picture > :first-child { opacity: 0; }
@@ -140,7 +140,7 @@ main > .fade { --fade: .9s; }      /* not from the start: Safari may run the scr
 .lights:hover { color: #f5f5f7; }
 .cinema.on { z-index: 30; transition-delay: 0s; }
 .on::after, .on .lights { opacity: 1; visibility: visible; transition-delay: 0s; }
-.on .picture video { outline: none; }
+.picture video { outline-offset: -3px; border-radius: 0; }
 .on .picture .glimpse, .on .picture::after { opacity: 0; }
 .on .get { opacity: 0; visibility: hidden; transition-delay: 0s, .3s; }
 .picture::before { content: ""; position: absolute; z-index: 1; inset: calc(50% - 17px) auto auto calc(50% - 17px); width: 34px; height: 34px; border: 3px solid #ffffff3d; border-top-color: #f5f5f7; border-radius: 50%; opacity: 0; pointer-events: none; }
