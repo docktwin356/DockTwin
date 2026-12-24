@@ -55,12 +55,12 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
   if (cinema) {
     const picture = cinema.querySelector('.picture'), film = picture.querySelector('video'), start = picture.querySelector('.start'), link = document.querySelector('.more.play'), head = document.querySelector('.top');
     const tint = document.querySelectorAll('meta[name="theme-color"]'), tints = [...tint].map(m => m.content);
-    picture.insertAdjacentHTML('beforeend', `<div class="remote"><button class="pause" type="button"></button><button class="sound" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M2 7.6h3L9.2 4v12L5 12.4H2z"/><path class="waves" d="M12.3 7.4a3.7 3.7 0 0 1 0 5.2M14.8 5a7.2 7.2 0 0 1 0 10"/><path class="cross" d="m12.8 7.8 4.4 4.4m0-4.4-4.4 4.4"/></svg><span></span></button><button class="full" type="button" aria-label="${T.full}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4m5 0h4v4m0 5v4h-4m-5 0h-4v-4"/></svg></button></div>`);
+    picture.insertAdjacentHTML('beforeend', `<div class="remote"><button class="pause" type="button"></button><button class="sound" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M2 7.6h3L9.2 4v12L5 12.4H2z"/><path class="waves" d="M12.3 7.4a3.7 3.7 0 0 1 0 5.2M14.8 5a7.2 7.2 0 0 1 0 10"/><path class="cross" d="m12.8 7.8 4.4 4.4m0-4.4-4.4 4.4"/></svg></button><button class="full" type="button" aria-label="${T.full}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4m5 0h4v4m0 5v4h-4m-5 0h-4v-4"/></svg></button></div>`);
     const [stop, sound, full] = picture.lastElementChild.children;
     const linked = CSS.supports('animation-timeline: view()');               // otherwise look() moves the picture
     let wanted = !calm && !navigator.connection?.saveData;   // the film should run whenever somebody is here
     let part = 0, top = 0, here = false, begun = false, dark = false;       // part: how much of the window the picture covers. dark: the still picture is off
-    let quiet = false, locked = true;      // quiet: silent because of the browser, not because somebody chose it. locked: nobody has clicked yet
+    let locked = true, blocked = false;    // locked: nobody has clicked yet, and until then the browsers allow no sound. blocked: the film is waiting for that click
     let light = -1, level = 0, ramp = 0, clock = 0, last = -1, wait = 0, rest = 0, ride = 0, dusk = 0, rail = 0, black = false, y = scrollY, down = true;
     const films = [film.getAttribute('src'), film.dataset.tall ?? film.getAttribute('src')], upright = matchMedia('(orientation: portrait)');
     let from = 0;                          // where to go on as soon as the film is there
@@ -77,7 +77,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       for (const [name, yes] of Object.entries({on, dark, invite: !on && !wanted})) c.toggle(name, yes);
       bar();
       stop.classList.toggle('paused', !wanted); stop.setAttribute('aria-label', T.play[+!wanted]);
-      sound.classList.toggle('off', film.muted); sound.lastElementChild.textContent = T.sound[+!film.muted]; sound.setAttribute('aria-label', T.sound[+!film.muted]);
+      sound.classList.toggle('off', film.muted); sound.setAttribute('aria-label', T.sound[+!film.muted]);
       if (on && (had === start || had === link)) stop.focus({preventScroll: true});    // the focus comes along
       if (!on && !wanted && had.closest('.remote')) start.focus({preventScroll: true});
     }
@@ -109,27 +109,24 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
         clock = setInterval(() => { cinema.classList.toggle('slow', film.currentTime === last); last = film.currentTime; }, 500);
         film.play().catch(e => {
           if (e.name !== 'NotAllowedError') return;
-          if (film.muted) wanted = false; else film.muted = quiet = true;         // not without a click, or not with sound
-          run();
+          wanted = false; blocked = true; run();           // the film never runs without its sound: the picture waits with the start button
         });
       } else if (here || document.hidden || !soft) film.pause(); else if (!film.paused) tune();
     }
-    function hear() { film.muted = quiet = false; level = 0; tune(); show(); }
     function unlock() {                    // Safari allows sound for a film that a click has started, even if only for a moment
       if (film.paused && !film.ended) { film.play().catch(() => {}); if (film.paused) return; film.pause(); }
       locked = false;
     }
-    function wake(e) {                     // the first click, tap or key anywhere on the page: from now on there is sound
+    function wake(e) {                     // the first click, tap or key anywhere on the page: from now on the film starts by itself, with sound
       if (picture.contains(e.target) || !(navigator.userActivation?.isActive ?? true)) return;
-      if (quiet) hear();
       unlock();
+      if (blocked) { blocked = false; wanted = true; run(); }
       if (!locked) for (const type of presses) removeEventListener(type, wake, true);
     }
-    function roll() {                      // started by hand, so with sound, unless somebody has turned it off
-      if (quiet) hear();
+    function roll() {                      // started by hand
       if (film.error || (film.readyState === 2 && !film.ended)) put(film.getAttribute('src'));   // the line broke last time
       if (locked) unlock();
-      wanted = true; run();
+      blocked = false; wanted = true; run();
     }
     function go() { roll(); glide(true); }
     function glide(down) {                 // to the place where the film fills the window. Softer than the browsers do it, and any touch stops it
@@ -174,7 +171,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       rest = setTimeout(() => {            // a wheel or a trackpad also stops for a moment in between
         if (scrollY !== at) return;
         enter();                           // stopped shortly before the end: the page goes the rest of the way by itself, but never against the direction
-        if (!here || !wanted || calm || ride || part < .65 || document.fullscreenElement) return;
+        if (!here || !(wanted || blocked) || calm || ride || part < .65 || document.fullscreenElement) return;
         const r = cinema.getBoundingClientRect();
         if (down ? r.top > 0 : r.bottom < innerHeight) glide(down);
       }, 100);
@@ -186,10 +183,10 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     start.addEventListener('focus', e => { if (part < 1 && !picture.contains(e.relatedTarget) && start.matches(':focus-visible')) glide(true); });
     picture.addEventListener('click', e => {
       if (e.target.closest('a, button')) return;
-      if (part < .98) go(); else if (quiet || !wanted) roll(); else { wanted = false; run(); }
+      if (part < .98) go(); else if (!wanted) roll(); else { wanted = false; run(); }
     });
     stop.addEventListener('click', () => { wanted = !wanted; run(); });
-    sound.addEventListener('click', () => { quiet = false; if (film.muted) hear(); else { film.muted = true; show(); } });
+    sound.addEventListener('click', () => { film.muted = !film.muted; if (!film.muted) { level = 0; tune(); } show(); });
     full.addEventListener('click', () => {
       if (document.fullscreenElement) document.exitFullscreen();
       else if (picture.requestFullscreen) picture.requestFullscreen().catch(() => {});
@@ -210,7 +207,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     upright.addEventListener('change', fit); film.addEventListener('webkitendfullscreen', fit);
     film.addEventListener('loadedmetadata', () => { if (from) film.currentTime = from; from = 0; });
     film.addEventListener('playing', () => { if (film.paused) return; begun = dark = true; show(); });      // paused: that was only unlock()
-    film.addEventListener('pause', () => { if (film.paused && here && wanted && !film.ended) { wanted = false; run(); } });   // from outside, like a key on the keyboard
+    film.addEventListener('pause', () => { if (film.paused && here && wanted && !film.ended) { wanted = false; blocked = locked && !begun; run(); } });   // from outside, like a key on the keyboard, or by the browser as soon as it notices the sound
     film.addEventListener('ended', () => {
       begun = dark = wanted = false; cinema.classList.add('seen'); start.textContent = start.dataset.again; picture.querySelector('.button').hidden = false; run();
     });
