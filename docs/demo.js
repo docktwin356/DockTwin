@@ -166,6 +166,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     cinema.classList.add('live'); fit(); show(); look();
     if (wanted) addEventListener('load', () => { film.preload = 'auto'; });
     addEventListener('scroll', () => { if (scrollY !== y) down = scrollY > y; y = scrollY; look(); }, {passive: true});
+    new ResizeObserver(look).observe(document.body);         // the page can also move without any scrolling
     addEventListener('scrollend', () => {
       const at = scrollY; clearTimeout(rest);
       rest = setTimeout(() => {            // a wheel or a trackpad also stops for a moment in between
