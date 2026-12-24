@@ -61,7 +61,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
     let wanted = !calm && !navigator.connection?.saveData;   // the film should run whenever somebody is here
     let part = 0, top = 0, here = false, begun = false, dark = false;       // part: how much of the window the picture covers. dark: the still picture is off
     let quiet = false, locked = true;      // quiet: silent because of the browser, not because somebody chose it. locked: nobody has clicked yet
-    let light = -1, level = 0, ramp = 0, clock = 0, last = -1, wait = 0, rest = 0, ride = 0, dusk = 0, black = false, y = scrollY, down = true;
+    let light = -1, level = 0, ramp = 0, clock = 0, last = -1, wait = 0, rest = 0, ride = 0, dusk = 0, rail = 0, black = false, y = scrollY, down = true;
     const films = [film.getAttribute('src'), film.dataset.tall ?? film.getAttribute('src')], upright = matchMedia('(orientation: portrait)');
     let from = 0;                          // where to go on as soon as the film is there
 
@@ -86,8 +86,10 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       if (part <= .97) night(false); else dusk ||= setTimeout(night, 400, true);         // the first time takes a moment, so not while things are moving
     }
     function night(on) {
+      const root = document.documentElement.classList;
       dusk = clearTimeout(dusk);
       if (head.classList.toggle('dim', on) !== black) { black = on; tint.forEach((m, i) => { m.content = on ? '#000' : tints[i]; }); }
+      if (root.contains('night') !== on) { clearTimeout(rail); rail = setTimeout(() => root.toggle('night', on), on ? 0 : 400); }      // the scroll bar. The browser paints everything again for it, so it waits until the page rests
     }
     function tune() {                      // the sound follows the light, softly
       ramp ||= setInterval(() => {
@@ -148,7 +150,7 @@ if (legacyPage && document.querySelector(".stage")) location.replace(legacyPage 
       if (light !== was) { cinema.style.setProperty('--light', light); if (here && wanted) tune(); }
       if (!linked && !calm) {
         const small = Math.min(1, (1 - part) / .8);
-        picture.style.transform = `scale(${1 - .14 * small})`; picture.style.borderRadius = 40 * small + 'px';
+        picture.style.transform = `scale(${1 - .14 * small})`; picture.style.borderRadius = Math.max(.02, 40 * small) + 'px';
       }
       bar();
       if (!part && dark) { dark = false; show(); }

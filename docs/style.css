@@ -147,7 +147,7 @@ main > h1:has(+ .cinema) { display: grid; place-content: center; min-height: cal
 .picture::after { content: ""; position: absolute; z-index: 1; inset: calc(50% - 17px) auto auto calc(50% - 17px); width: 34px; height: 34px; border: 3px solid #ffffff3d; border-top-color: #f5f5f7; border-radius: 50%; opacity: 0; pointer-events: none; }
 .slow .picture::after { opacity: 1; transition: opacity .3s .7s; animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
-:root:has(.top.dim) { color-scheme: dark; }
+:root.night { color-scheme: dark; }
 
 /* The real recording */
 .film .frame { position: relative; width: min(100%, 940px, 104svh); margin: clamp(36px, 4.5vw, 64px) auto 0; }
@@ -257,7 +257,7 @@ footer p { max-width: 62em; margin: 14px auto 0; }
 @keyframes badge { from { scale: 0; } 65% { scale: 1.3; } }
 @keyframes show { from { opacity: 0; } }
 @keyframes small { to { transform: scale(.86); } }
-@keyframes round { to { border-radius: 40px; } }
+@keyframes round { from { border-radius: .02px; } to { border-radius: 40px; } }      /* never quite zero: Safari stops for a moment when round corners come or go */
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .stage:not(.manual) .monitor .dock { animation: rise 1s cubic-bezier(.2, .9, .25, 1) .35s both var(--go, paused); }
