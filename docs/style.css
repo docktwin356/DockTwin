@@ -128,6 +128,7 @@ main > h1:has(+ .cinema) { display: grid; place-content: center; min-height: cal
 .live video { opacity: var(--light); }
 .live .picture::before { z-index: 1; transition: opacity .6s; }
 .dark .picture::before { opacity: 0; }
+@media (orientation: portrait) { .live .picture::before { background-image: url("img/trailer-tall.webp"); } }
 .picture .get, .remote { position: absolute; z-index: 2; opacity: 0; visibility: hidden; pointer-events: none; }
 .live .get, .remote { transition: opacity .4s, visibility 0s .4s; }
 .live:not(.on) .get { visibility: visible; }      /* not to be seen, but the Tab key gets there: that brings the film into view, and so it starts */
