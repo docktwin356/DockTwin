@@ -146,6 +146,45 @@ w.note([10: at(0,200), 300: at(0,200)], mouseDown: false, dragged: nil, others: 
 assert(!w.contains(10) && w.contains(300))
 """)
 
+    def test_tiled_windows_are_kept_clear(self):
+        keeper = SOURCE[SOURCE.index("final class WindowKeeper {"):SOURCE.index("    func fix(pid:")]
+        run_swift("import AppKit", line("struct SeenWindow {"), line("func coversDisplay("), extract("func tiledToBottom("),
+                  extract("struct PlacedWindows {"), keeper.replace("AXIsProcessTrusted()", "true"), """
+    var calls = 0, answers = true                                // no real window is touched
+    func fix(pid: pid_t, bounds: CGRect, topY: CGFloat, limit: CGFloat, displayBottom: CGFloat) -> Bool { calls += 1; return answers }
+}
+// Right half and bottom left quarter of a second display, without and with the gaps macOS can leave around tiles.
+let side = CGRect(x: -1920, y: -124, width: 1920, height: 1080)
+func tiled(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Bool {
+    tiledToBottom(CGRect(x: x, y: y, width: w, height: h), display: side, top: -94)
+}
+assert(tiled(-960, -94, 960, 1050) && tiled(-1920, 431, 960, 525) && tiled(-952, -86, 944, 1034) && tiled(-1920, -94, 1920, 1050))
+assert(!tiled(-960, -94, 960, 966) && !tiled(-1500, 431, 960, 525) && !tiled(-1920, 600, 960, 500) && !tiled(-960, -94, 960, 525))
+guard let s = NSScreen.screens.first else { exit(0) }
+let id = CGMainDisplayID(), db = CGDisplayBounds(id), top = db.minY + s.frame.maxY - s.visibleFrame.maxY
+let half = CGRect(x: db.midX, y: top, width: db.width / 2, height: db.maxY - top)
+func tick(_ k: WindowKeeper, _ b: CGRect, dragged: Int? = nil) {
+    k.tick([SeenWindow(pid: 1, num: 7, bounds: b)], displayID: id, screen: s, reserved: 80, dragged: dragged, fix: true)
+}
+// Dragged to the side, and the last step macOS reported was a move without a new size: still tiled, not placed by hand.
+let tile = WindowKeeper()
+for b in [half.offsetBy(dx: -90, dy: 40), half, half, half] { tick(tile, b, dragged: 7) }
+assert(tile.placed.contains(7) && tile.calls > 0)
+// Pushed over the dock by hand: stays.
+let hand = WindowKeeper(), free = CGRect(x: db.minX + 200, y: db.maxY - 330, width: 400, height: 300)
+for b in [free.offsetBy(dx: 0, dy: -200), free, free, free] { tick(hand, b, dragged: 7) }
+assert(hand.placed.contains(7) && hand.calls == 0)
+// The app does not answer: try again later, but not on every tick and not forever.
+let busy = WindowKeeper(); busy.answers = false
+for _ in 0..<6 { tick(busy, half) }
+assert(busy.calls == 1 && busy.gaveUp.isEmpty)
+busy.retry[7]!.at = 0; busy.answers = true; tick(busy, half)
+assert(busy.calls == 2 && busy.retry.isEmpty && busy.gaveUp.isEmpty)
+let mute = WindowKeeper(); mute.answers = false
+for _ in 0..<20 { mute.retry[7]?.at = 0; tick(mute, half) }
+assert(mute.calls == 6 && mute.gaveUp[7] == half)
+""")
+
     def test_dragged_window(self):
         run_swift("import Foundation", line("struct SeenWindow {"), extract("func draggedWindow("), """
 let front = SeenWindow(pid: 1, num: 1, bounds: CGRect(x: 0, y: 0, width: 400, height: 300))

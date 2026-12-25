@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1 – 2026-12-25
+
+- Windows that macOS tiles or zooms down to the screen edge are always kept clear of the copy. Before, such a window could count as placed there by hand and stay below it.
+- If an app is too busy to react right away, DockTwin tries again a few times. Before, its window stayed below the copy.
+
 ## 1.4.0 – 2026-12-22
 
 - Copies on all extra displays, compact panels on the left or right edge, icon size per display, a shortcut (⌃⌥⌘D) to hide and show, a setup assistant and optional daily Homebrew updates.

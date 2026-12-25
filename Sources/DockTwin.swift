@@ -15,7 +15,7 @@ import Carbon.HIToolbox
 
 // MARK: - Einstellungen
 
-let appVersion            = "1.4.0"
+let appVersion            = "1.4.1"
 let repoURL               = URL(string: "https://github.com/docktwin356/DockTwin")!
 let appDomain             = Bundle.main.bundleIdentifier ?? "io.github.docktwin356"
 // Maße wie das echte Dock, dort gemessen am 19.12.2026 (Symbolgröße 43 und 56): alles wächst mit der Symbolgröße.
@@ -750,6 +750,15 @@ func draggedWindow(_ windows: [SeenWindow], pointer: CGPoint?, sinceDrag: CFTime
 
 func coversDisplay(_ window: CGRect, _ display: CGRect) -> Bool { window.insetBy(dx: -1, dy: -1).contains(display) }
 
+/// Füllt das Fenster einen Platz, den macOS beim Zoomen und Kacheln vergibt (ganzer Bildschirm, Hälfte, Viertel, auch
+/// mit den kleinen Abständen), und reicht es bis ganz nach unten? Dann hat macOS es dorthin gelegt und nicht der Nutzer.
+func tiledToBottom(_ b: CGRect, display: CGRect, top: CGFloat) -> Bool {
+    func near(_ x: CGFloat, _ y: CGFloat) -> Bool { abs(x - y) <= 12 }
+    guard near(b.maxY, display.maxY) else { return false }
+    let atSide = near(b.minX, display.minX) || near(b.maxX, display.maxX)
+    return near(b.minY, top) || (atSide && near(b.minY, (top + display.maxY) / 2))
+}
+
 /// Welche Art Space liegt gerade auf welchem Bildschirm? Nicht öffentlich dokumentiert, aber seit vielen Versionen gleich.
 /// Fehlt die Abfrage einmal, zählt nur noch die Lage der Fenster.
 let spacesQuery: () -> [[String: Any]] = {
@@ -821,13 +830,14 @@ struct PlacedWindows {
 final class WindowKeeper {
     var seenCount: [Int: Int] = [:]
     var gaveUp: [Int: CGRect] = [:]
+    var retry: [Int: (bounds: CGRect, tries: Int, at: CFTimeInterval)] = [:]   // keine Antwort: später noch einmal
     var placed = PlacedWindows()
     var movedByUs: [Int: Int] = [:]      // gerade von uns verschoben: diese Änderung ist nicht vom Nutzer
     var settleUntil: CFTimeInterval = 0  // so lange nach einem Bildschirmwechsel verschiebt macOS selbst Fenster
 
     /// Bildschirm an-/abgesteckt oder umgestellt: macOS räumt Fenster um, das war nicht der Nutzer.
     func screensChanged() {
-        placed.screensChanged(); seenCount.removeAll(); gaveUp.removeAll(); movedByUs.removeAll()
+        placed.screensChanged(); seenCount.removeAll(); gaveUp.removeAll(); retry.removeAll(); movedByUs.removeAll()
         settleUntil = CACurrentMediaTime() + 2
     }
 
@@ -849,18 +859,30 @@ final class WindowKeeper {
         for w in windows {
             let b = w.bounds
             guard db.contains(CGPoint(x: b.midX, y: b.midY)), !coversDisplay(b, db), b.width >= 80, b.height >= 50,
-                  b.maxY > limit + 1, !placed.contains(w.num) else { continue }
+                  b.maxY > limit + 1,
+                  !placed.contains(w.num) || tiledToBottom(b, display: db, top: topY) else { continue }
             seen.insert(w.num)
             if let g = gaveUp[w.num], g == b { continue }
+            let before = retry[w.num].flatMap { $0.bounds == b ? $0 : nil }
+            if let r = before, CACurrentMediaTime() < r.at { continue }
             let n = (seenCount[w.num] ?? 0) + 1
             seenCount[w.num] = n
             guard buttonsUp, n >= 2 else { continue }               // nicht während des Ziehens
             let ok = fix(pid: w.pid, bounds: b, topY: topY, limit: limit, displayBottom: db.maxY)
-            if ok { movedByUs[w.num] = 4 }                       // ca. 1 s: unsere eigene Verschiebung abwarten
-            if !ok || n >= 6 { gaveUp[w.num] = b }
+            if ok {
+                movedByUs[w.num] = 4                             // ca. 1 s: unsere eigene Verschiebung abwarten
+                retry[w.num] = nil
+                if n >= 6 { gaveUp[w.num] = b }
+            } else {
+                // Die App war vielleicht nur beschäftigt: nach 1, 2, 4, 8 und 16 Sekunden noch einmal versuchen.
+                let tries = (before?.tries ?? 0) + 1
+                retry[w.num] = (b, tries, CACurrentMediaTime() + pow(2, Double(tries - 1)))
+                if tries >= 6 { gaveUp[w.num] = b }
+            }
         }
         seenCount = seenCount.filter { seen.contains($0.key) }
         gaveUp = gaveUp.filter { seen.contains($0.key) }
+        retry = retry.filter { seen.contains($0.key) }
     }
 
     func fix(pid: pid_t, bounds b: CGRect, topY: CGFloat, limit: CGFloat, displayBottom: CGFloat) -> Bool {
