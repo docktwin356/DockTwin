@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.2.0 – 2026-12-30
+
+The version number jumps from 1.4.1 to 3.2. There were no public releases in between.
+
+- Right-click menus open above the icon on bottom docks, even when an app has a long list of windows.
+- Magnification is as strong as in the real Dock, with the same curve and the same speed. Before, icons on a larger display grew much less than in the real Dock next to it. A full bar now slides past the edges of the display while you move along it, as the real one does.
+- Folders unfold in the copy: a click on a folder such as Downloads shows what is in it as a list next to the icon, sorted the way your Dock sorts it, with subfolders. Before, the click only opened the Finder. In the list a click opens an item and ⌘-click shows it in the Finder. For Downloads, Documents, the Desktop and external or network drives, macOS asks once whether DockTwin may look inside. If you say no, the Finder opens the folder as before.
+- Bring windows over: if an app has windows on another display, its right-click menu says where each one is. *Bring Here* moves one over, or all open ones at once.
+- *Windows Where You Click* opens a newly launched app on the display you clicked. If the app has windows on multiple displays, a click brings forward only the window on that display. Windows on other displays can stay behind your work. A plain click on an app in the real Dock does the same for the display the Dock is on. Existing windows and groups of restored windows keep their positions. You can turn this off in the menu.
+- Window previews on the copies, too: if you use [DockDoor](https://dockdoor.net), rest the pointer on a running app and it shows the app's windows, with the same delay as on the real Dock. Turn on *Window Previews with DockDoor* in the menu; macOS asks once for permission. For docks at the bottom edge.
+- *Tell Me About New Versions* (off by default): DockTwin asks GitHub once a day for the latest version number. When there is a new one, a dot appears next to the menu bar icon and a line in its menu. Without it DockTwin never goes online, as before.
+
 ## 1.4.1 – 2026-12-25
 
 - Windows that macOS tiles or zooms down to the screen edge are always kept clear of the copy. Before, such a window could count as placed there by hand and stay below it.

@@ -59,11 +59,12 @@ If macOS asks again after an update, switch DockTwin off and back on in the Acce
 
 - **Live copy.** See your apps and folders alongside files and separators. Running dots, badges and minimized windows follow the original Dock. The Trash icon shows when it’s full.
 - **Appearance.** DockTwin follows your Dock’s size and magnification settings. It also respects your preferences for running indicators and hidden apps. It matches light and dark mode automatically, with Liquid Glass on macOS 26 or later and frosted glass on macOS 14 and 15.
-- **Mouse and touch.** Click or tap to open an app. Right-click or press and hold for its window list and menu. Icons show names on hover and bounce at launch.
+- **Mouse and touch.** Click or tap to open an app. Folders unfold as a list. Right-click or press and hold for an app’s window list and menu. Icons show names on hover and bounce at launch.
 - **Drag and drop.** Drop files on apps or the Trash. Drag an icon out to remove it from the Dock. Use the context menu to keep an app in the Dock or empty the Trash.
+- **Windows where you work.** An app you start from a copy opens on that display. If it already has windows on several displays, a click brings forward the one where you clicked. Right-click an app to see where its windows are and bring one over.
 - **Screen space.** DockTwin respects auto-hide and hides during full-screen use on that display. Move the pointer to the edge to bring it back. You can keep windows above the copy and prevent the original Dock from switching screens.
 
-DockTwin is free and open source. It’s written in Swift and uses your Mac’s language for its menus (English or German). It has no network code or analytics and requires no account.
+DockTwin is free and open source. It’s written in Swift and uses your Mac’s language for its menus (English or German). It has no analytics and requires no account. It stays offline unless you turn on **Tell Me About New Versions**. Then it asks GitHub once a day for the latest version number.
 
 ## Limitations
 
@@ -84,12 +85,21 @@ Apple hasn’t notarized DockTwin. The app doesn’t update itself.
 | Size and position | Choose icon size and the bottom, left or right edge for each display. |
 | Show Dock On | Choose a display. Automatic prefers the first available display without the menu bar. |
 | Keep Windows Clear of the Dock | Move new, zoomed or tiled windows above the Dock. Windows you drag there yourself stay put. |
+| Windows Where You Click | Open apps you start from a copy on that display. When an app has windows on several displays, a click brings forward only the window on the display you clicked. Background windows on other displays stay behind your work. Open windows stay where they are. On by default. Requires Accessibility access. |
 | Keep the Real Dock on Its Display | Stop the pointer just above the bottom edge so the original Dock stays put. On by default. Requires Accessibility access. |
+| Window Previews with DockDoor | Rest the pointer on a running app and [DockDoor](https://dockdoor.net) 1.31 or later shows its windows. Off by default and only listed if you have DockDoor. macOS asks once if DockTwin may control it. Works for Docks at the bottom edge. |
 | Open at Login | Start DockTwin when you log in. |
 | Hide Menu Bar Icon | Hide the icon. Open DockTwin again to restore it. |
 | Check for Updates… | Open the latest release on GitHub. |
+| Tell Me About New Versions | Ask GitHub once a day. A dot next to the menu bar icon and a line in the menu tell you when there’s a new version. Off by default. |
 
 Click an app to open or switch to it. ⌘-click reveals it in Finder. ⌥-click hides the currently active app. ⌥⌘-click hides the other apps.
+
+If an app has windows on another display, its menu says where each one is. **Bring Here** moves one window or all of them. Full-screen windows and windows on other desktops stay where they are.
+
+A plain click on an app in the real Dock does the same: only the window on the display with the Dock comes forward. For this DockTwin sees nothing but left clicks that macOS delivers to the Dock. Dragging, long presses and clicks with a modifier key are left to the Dock.
+
+A click works like the real Dock always did if the app is hidden, a modal dialog needs your attention, or the app has no open window on this display. The same applies if macOS cannot activate a specific window.
 
 </details>
 
@@ -164,9 +174,16 @@ Each copy mirrors the same Dock. Change the original to update every screen. For
 <details>
 <summary>Why does DockTwin need Accessibility access?</summary>
 
-It reads Dock items and passes clicks to the original Dock. Access also lets it move windows clear of the copy and keep the original Dock on its display. It never reads window contents or keystrokes.
+It reads Dock items and passes clicks to the original Dock. Access also lets it notice plain left clicks on apps in the original Dock, bring windows over from another display, move them clear of the copy and keep the original Dock on its display. It never reads window contents or keystrokes.
 
 Without access, DockTwin reads the Dock preferences file. Badges and minimized windows are unavailable.
+
+</details>
+
+<details>
+<summary>Why does macOS ask about my Downloads folder?</summary>
+
+Because you clicked it in a copy, and DockTwin lists what’s inside. macOS asks once each for Downloads, Documents, the Desktop and external or network drives. If you say no, Finder opens the folder instead. DockTwin reads names, dates and icons, never the contents of your files.
 
 </details>
 

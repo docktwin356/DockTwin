@@ -25,6 +25,21 @@ lipo -create -output "$APP/Contents/MacOS/DockTwin" "$BUILD/obj/DockTwin-arm64" 
 
 if [ -f assets/AppIcon.icns ]; then cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"; fi
 
+# macOS shows these once: when you switch on the window previews with DockDoor, and when you click such a folder in a copy.
+ASK_EN="DockTwin asks DockDoor to show its window previews above the copy of your Dock, too."
+ASK_DE="DockTwin bittet DockDoor, seine Fenster-Vorschau auch über der Kopie deines Docks zu zeigen."
+FOLDER_EN="DockTwin lists what is in this folder when you click it in the copy of your Dock."
+FOLDER_DE="DockTwin zeigt als Liste, was in diesem Ordner liegt, wenn du ihn in der Kopie deines Docks anklickst."
+FOLDER_KEYS="$(printf 'NS%sUsageDescription ' DownloadsFolder DocumentsFolder DesktopFolder RemovableVolumes NetworkVolumes)"
+ask() { # language, text about DockDoor, text about folders
+  mkdir -p "$APP/Contents/Resources/$1.lproj"
+  { echo "\"NSAppleEventsUsageDescription\" = \"$2\";"
+    for KEY in $FOLDER_KEYS; do echo "\"$KEY\" = \"$3\";"; done; } > "$APP/Contents/Resources/$1.lproj/InfoPlist.strings"
+}
+ask en "$ASK_EN" "$FOLDER_EN"
+ask de "$ASK_DE" "$FOLDER_DE"
+
+# CFBundleAllowMixedLocalizations: DockTwin speaks English and German, but names of files and apps come in the language of the Mac.
 cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -40,10 +55,13 @@ cat > "$APP/Contents/Info.plist" <<PL
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
+  <key>CFBundleAllowMixedLocalizations</key><true/>
   <key>LSMinimumSystemVersion</key><string>$MIN</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSAppleEventsUsageDescription</key><string>$ASK_EN</string>
+$(for KEY in $FOLDER_KEYS; do echo "  <key>$KEY</key><string>$FOLDER_EN</string>"; done)
   <key>NSHumanReadableCopyright</key><string>MIT License · github.com/docktwin356/DockTwin</string>
 </dict></plist>
 PL

@@ -59,11 +59,12 @@ Falls macOS nach einem Update erneut nach dem Zugriff fragt, schalte DockTwin un
 
 - **Dein Dock auf beiden Bildschirmen.** Apps und Ordner erscheinen zusammen mit Dateien und Trennlinien in derselben Reihenfolge wie im Original. Auch die Punkte unter laufenden Apps, rote Kennzeichen und minimierte Fenster siehst du auf beiden Bildschirmen. Am Papierkorb erkennst du, ob er leer ist.
 - **Darstellung.** DockTwin übernimmt die Größe und Vergrößerung der Symbole sowie deine Einstellungen für laufende und ausgeblendete Apps. Es folgt dem hellen oder dunklen Erscheinungsbild deines Mac. Ab macOS 26 siehst du Liquid Glass, unter macOS 14 und 15 Milchglas.
-- **Maus und Touchscreen.** Klicke oder tippe auf eine App, um sie zu öffnen. Ein Rechtsklick oder langes Drücken öffnet das Menü mit der Fensterliste. Zeigst du auf ein Symbol, erscheint der Name der App. Beim Start hüpft das Symbol.
+- **Maus und Touchscreen.** Klicke oder tippe auf eine App, um sie zu öffnen. Ordner klappen als Liste auf. Ein Rechtsklick oder langes Drücken öffnet das Menü mit der Fensterliste. Zeigst du auf ein Symbol, erscheint der Name der App. Beim Start hüpft das Symbol.
 - **Ziehen und Ablegen.** Ziehe Dateien auf Apps oder in den Papierkorb. Ziehst du ein Symbol aus dem Dock, entfernst du es dort. Über das Kontextmenü kannst du eine App im Dock behalten oder den Papierkorb leeren.
+- **Fenster da, wo du arbeitest.** Startest du eine App aus einer Kopie, öffnet sie sich auf diesem Bildschirm. Hat sie schon Fenster auf mehreren Bildschirmen, holt ein Klick das Fenster nach vorn, das dort liegt, wo du geklickt hast. Per Rechtsklick siehst du, wo die Fenster einer App sind, und holst eins herüber.
 - **Platz für Fenster.** DockTwin übernimmt die Einstellung zum automatischen Ausblenden. Im Vollbild verschwindet das Dock auf dem jeweiligen Bildschirm. Bewege den Zeiger zum Rand, um es wieder einzublenden. Du kannst Fenster oberhalb des Docks halten und verhindern, dass das Original den Bildschirm wechselt.
 
-DockTwin ist kostenlos und quelloffen. Die App ist in Swift geschrieben. Je nach Systemsprache sind die Menüs auf Deutsch oder Englisch. Sie greift nicht aufs Netzwerk zu und erfasst keine Nutzungsdaten. Du brauchst kein Konto.
+DockTwin ist kostenlos und quelloffen. Die App ist in Swift geschrieben. Je nach Systemsprache sind die Menüs auf Deutsch oder Englisch. Sie erfasst keine Nutzungsdaten, und du brauchst kein Konto. Ins Internet geht sie nur, wenn du **Bei neuer Version Bescheid sagen** einschaltest. Dann fragt sie GitHub einmal am Tag nach der neuesten Nummer.
 
 ## Einschränkungen
 
@@ -84,12 +85,21 @@ Apple hat DockTwin nicht beglaubigt. Die App aktualisiert sich nicht selbst.
 | Größe und Position | Lege für jeden Bildschirm die Symbolgröße fest und wähle den unteren, linken oder rechten Rand. |
 | Dock anzeigen auf | Wähle einen Bildschirm. „Automatisch“ bevorzugt den ersten verfügbaren Bildschirm ohne Menüleiste. |
 | Fenster vom Dock fernhalten | Verschiebt neue, vergrößerte oder gekachelte Fenster über das Dock. Fenster, die du selbst dorthin ziehst, bleiben liegen. |
+| Fenster dort, wo du klickst | Startest du eine App aus einer Kopie, öffnet sie sich auf diesem Bildschirm. Hat sie auf mehreren Bildschirmen Fenster, holt ein Klick nur das Fenster auf dem angeklickten Bildschirm nach vorn. Die übrigen Fenster bleiben im Hintergrund, wenn sie dort waren. DockTwin verschiebt keine offenen Fenster. Standardmäßig eingeschaltet. Erfordert Zugriff auf die Bedienungshilfen. |
 | Echtes Dock auf seinem Bildschirm halten | Stoppt den Zeiger kurz vor dem unteren Rand, damit das Original an seinem Platz bleibt. Standardmäßig eingeschaltet. Erfordert Zugriff auf die Bedienungshilfen. |
+| Fenster-Vorschau mit DockDoor | Lass den Zeiger auf einer laufenden App ruhen, dann zeigt [DockDoor](https://dockdoor.net) ab Version 1.31 ihre Fenster. Standardmäßig aus und nur zu sehen, wenn du DockDoor hast. macOS fragt einmal, ob DockTwin es steuern darf. Funktioniert bei Docks am unteren Rand. |
 | Beim Anmelden öffnen | Startet DockTwin bei der Anmeldung. |
 | Symbol in der Menüleiste ausblenden | Öffne DockTwin erneut, um das Symbol wieder einzublenden. |
 | Nach Updates suchen … | Öffnet das neueste Release auf GitHub. |
+| Bei neuer Version Bescheid sagen | Fragt GitHub einmal am Tag. Gibt es eine neue Version, siehst du einen Punkt neben dem Symbol in der Menüleiste und eine Zeile im Menü. Standardmäßig aus. |
 
 Ein Klick öffnet eine App oder wechselt zu ihr. Mit ⌘-Klick zeigst du sie im Finder an. ⌥-Klick blendet die gerade aktive App aus. ⌥⌘-Klick blendet die anderen Apps aus.
+
+Hat eine App Fenster auf einem anderen Bildschirm, steht im Menü, wo jedes liegt. Mit **Hierher holen** verschiebst du eins oder alle. Fenster im Vollbild und auf anderen Schreibtischen bleiben, wo sie sind.
+
+Ein einfacher Klick auf eine App im echten Dock macht dasselbe: Nur das Fenster auf dem Bildschirm mit dem Dock kommt nach vorn. Dafür sieht DockTwin nur Linksklicks, die macOS dem Dock zustellt. Ziehen, langes Drücken und Klicks mit Sondertaste bleiben ganz beim Dock.
+
+Bei ausgeblendeten Apps, einer offenen modalen Rückfrage oder wenn auf diesem Bildschirm kein Fenster der App offen ist, verhält sich der Klick wie im echten Dock. Das gilt auch, wenn macOS die gezielte Aktivierung eines einzelnen Fensters nicht unterstützt.
 
 </details>
 
@@ -164,9 +174,16 @@ Alle Kopien zeigen dasselbe Dock. Änderungen am Original erscheinen auf allen B
 <details>
 <summary>Wozu braucht DockTwin Zugriff auf die Bedienungshilfen?</summary>
 
-Damit liest DockTwin die Einträge im Dock aus und gibt Klicks ans Original weiter. So kann die App auch Fenster vom Dock fernhalten und verhindern, dass das Original den Bildschirm wechselt. DockTwin liest weder Fensterinhalte noch Tastatureingaben.
+Damit liest DockTwin die Einträge im Dock aus und gibt Klicks ans Original weiter. So bemerkt die App auch einfache Linksklicks auf Apps im echten Dock und kann Fenster von einem anderen Bildschirm herüberholen, sie vom Dock fernhalten und verhindern, dass das Original den Bildschirm wechselt. DockTwin liest weder Fensterinhalte noch Tastatureingaben.
 
 Ohne Zugriff liest DockTwin die Einstellungen des Docks aus einer Datei. Dann fehlen Kennzeichen und minimierte Fenster.
+
+</details>
+
+<details>
+<summary>Warum fragt macOS nach meinem Downloads-Ordner?</summary>
+
+Weil du ihn in einer Kopie angeklickt hast und DockTwin zeigt, was darin liegt. macOS fragt je einmal für Downloads, Dokumente, den Schreibtisch und externe Laufwerke oder Netzlaufwerke. Sagst du nein, öffnet stattdessen der Finder den Ordner. DockTwin liest Namen, Datum und Symbole, nie den Inhalt deiner Dateien.
 
 </details>
 

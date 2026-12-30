@@ -15,7 +15,8 @@ import Carbon.HIToolbox
 
 // MARK: - Einstellungen
 
-let appVersion            = "1.4.1"
+let appVersion            = "3.2.0"
+let shownVersion          = appVersion.hasSuffix(".0") ? String(appVersion.dropLast(2)) : appVersion   // 3.2.0 heißt im Menü 3.2
 let repoURL               = URL(string: "https://github.com/docktwin356/DockTwin")!
 let appDomain             = Bundle.main.bundleIdentifier ?? "io.github.docktwin356"
 // Maße wie das echte Dock, dort gemessen am 19.12.2026 (Symbolgröße 43 und 56): alles wächst mit der Symbolgröße.
@@ -30,6 +31,8 @@ let edgeStop: CGFloat     = 3       // so weit vor dem unteren Rand hält der Ze
 let edgeReach: CGFloat    = 3.5     // ab hier gilt der Zeiger als „am unteren Rand“
 let labelSpace: CGFloat   = 48      // Platz über dem Symbol für das Namensschild
 let magnifySlots: CGFloat = 3.0     // Reichweite der Vergrößerung in Symbolbreiten
+let magnifyTime: CGFloat  = 0.13    // so lange wachsen und schrumpfen die Symbole
+let largestTile: CGFloat  = 128     // größer lässt macOS die Vergrößerung nicht einstellen
 let bouncePeriod: Double  = 0.62    // Dauer eines Hüpfers
 let windowMargin: CGFloat = 4       // Fenster enden so weit über dem Glas
 let revealDelay: Double   = 0.12    // Ausgeblendet: so lange am unteren Rand, dann erscheint das Dock
@@ -85,17 +88,16 @@ func axSetSize(_ el: AXUIElement, _ attr: String, _ size: CGSize) {
     if let v = AXValueCreate(.cgSize, &s) { AXUIElementSetAttributeValue(el, attr as CFString, v) }
 }
 
+/// Holt ein Fenster innerhalb seiner App nach vorn. Die App selbst bleibt, wo sie ist.
+func axRaise(_ win: AXUIElement, minimized: Bool = false) {
+    if minimized { AXUIElementSetAttributeValue(win, kAXMinimizedAttribute as CFString, kCFBooleanFalse) }
+    AXUIElementSetAttributeValue(win, kAXMainAttribute as CFString, kCFBooleanTrue)
+    AXUIElementPerformAction(win, kAXRaiseAction as CFString)
+}
+
 func axPress(_ el: AXUIElement?) -> Bool {
     guard let el = el, AXIsProcessTrusted() else { return false }
     return AXUIElementPerformAction(el, kAXPressAction as CFString) == .success
-}
-
-/// Holt eine laufende App nach vorn, auch wenn sie ausgeblendet ist.
-func openApp(_ app: NSRunningApplication) {
-    guard let u = app.bundleURL else { return }
-    let cfg = NSWorkspace.OpenConfiguration()
-    cfg.activates = true
-    NSWorkspace.shared.openApplication(at: u, configuration: cfg, completionHandler: nil)
 }
 
 // MARK: - Modell
@@ -134,7 +136,6 @@ final class Entry {
     var restImage: CGImage?            // genau in Ruhegröße gezeichnet (scharf)
     var bigImage: CGImage?             // für die Vergrößerung
     var showingBig: Bool?
-    var size: CGFloat = 0
     var slotX: CGFloat = 0             // Bildschirmkoordinaten
     var slotW: CGFloat = 0
     var iconRect = CGRect.zero         // Bildschirmkoordinaten
@@ -797,6 +798,354 @@ func uuid(_ id: CGDirectDisplayID) -> String? {
     return CFUUIDCreateString(nil, u) as String?
 }
 
+/// Ein Fenster einer App, wie es die Bedienungshilfen melden (oben-links-Koordinaten).
+struct AppWindow {
+    let el: AXUIElement
+    let title: String
+    let main: Bool
+    let minimized: Bool
+    let fullScreen: Bool
+    let modal: Bool                  // wartet auf eine Antwort, etwa „Sichern?“
+    var dialog = false
+    let frame: CGRect
+}
+
+/// Die Fenster einer App, das vorderste zuerst. Fenster auf anderen Schreibtischen nennt macOS nicht.
+/// Eine Abfrage je Fenster. Antwortet die App träge, gibt es lieber eine kurze Liste als ein Dock, das hängt.
+func appWindows(_ app: NSRunningApplication) -> [AppWindow] {
+    guard AXIsProcessTrusted() else { return [] }
+    let ax = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetMessagingTimeout(ax, 0.3)
+    let wanted = [kAXSubroleAttribute, kAXTitleAttribute, kAXMainAttribute, kAXMinimizedAttribute, "AXFullScreen",
+                  kAXModalAttribute, kAXPositionAttribute, kAXSizeAttribute] as CFArray
+    let until = CACurrentMediaTime() + 0.5
+    var out: [AppWindow] = []
+    for w in axCopy(ax, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
+        guard CACurrentMediaTime() < until else { break }
+        AXUIElementSetMessagingTimeout(w, 0.3)
+        var got: CFArray?
+        AXUIElementCopyMultipleAttributeValues(w, wanted, [], &got)
+        guard let v = got as? [AnyObject], v.count == 8 else { continue }        // inzwischen geschlossen
+        guard let sub = v[0] as? String, sub == kAXStandardWindowSubrole || sub == kAXDialogSubrole else { continue }
+        var p = CGPoint.zero, s = CGSize.zero
+        guard CFGetTypeID(v[6]) == AXValueGetTypeID(), AXValueGetValue(v[6] as! AXValue, .cgPoint, &p),
+              CFGetTypeID(v[7]) == AXValueGetTypeID(), AXValueGetValue(v[7] as! AXValue, .cgSize, &s) else { continue }
+        out.append(AppWindow(el: w, title: v[1] as? String ?? "", main: v[2] as? Bool ?? false, minimized: v[3] as? Bool ?? false,
+                             fullScreen: v[4] as? Bool ?? false, modal: v[5] as? Bool ?? false, dialog: sub == kAXDialogSubrole, frame: CGRect(origin: p, size: s)))
+    }
+    return out
+}
+
+/// Was beim Umstellen eines Fensters nötig ist.
+protocol Placeable {
+    func current() -> CGRect?
+    func move(to p: CGPoint)
+    func resize(to s: CGSize)
+    func raise()
+}
+
+extension AppWindow: Placeable {
+    func current() -> CGRect? {
+        guard let p = axPoint(el, kAXPositionAttribute), let s = axSize(el, kAXSizeAttribute) else { return nil }
+        return CGRect(origin: p, size: s)
+    }
+    func move(to p: CGPoint) { axSetPoint(el, kAXPositionAttribute, p) }
+    func resize(to s: CGSize) { axSetSize(el, kAXSizeAttribute, s) }
+    func raise() { axRaise(el, minimized: minimized) }
+}
+
+/// Stellt Fenster an ihre neue Stelle, das letzte kommt ganz nach vorn. Erst der Umzug, dann die Größe: Lässt sich
+/// ein Fenster nicht verschieben, bleibt es, wie es war. Die App bemerkt den neuen Bildschirm erst kurz danach und
+/// begrenzt das Fenster bis dahin auf den alten. Deshalb wird nachgefasst, für alle Fenster zusammen.
+func settle(_ list: [(Placeable, CGRect)], in area: CGRect, pause: (Int) -> Void) {
+    var open: [(Placeable, CGRect)] = []
+    for (w, f) in list {
+        guard let before = w.current()?.origin else { continue }        // geschlossen, oder die App hängt
+        w.move(to: f.origin)
+        if let now = w.current()?.origin, now != before || now == f.origin {
+            w.resize(to: f.size)
+            open.append((w, f))
+        }
+        w.raise()
+    }
+    for ms in [30, 60, 120] {
+        open.removeAll { w, f in w.current().map { $0 == f } ?? true }
+        guard !open.isEmpty else { return }
+        pause(ms)
+        for (w, f) in open {
+            w.resize(to: f.size)
+            // Bleibt es größer als gewünscht (Mindestgröße der App), soll wenigstens die Titelleiste im Bild sein.
+            let size = w.current()?.size ?? f.size
+            w.move(to: CGPoint(x: max(area.minX, min(f.minX, area.maxX - size.width)),
+                               y: max(area.minY, min(f.minY, area.maxY - size.height))))
+        }
+    }
+}
+
+let windowQueue = DispatchQueue(label: "DockTwin.windows", qos: .userInitiated)
+/// Für Klicks. Eine eigene Schlange, damit keiner auf Fenster wartet, die gerade umziehen, und der letzte Klick gewinnt.
+let clickQueue = DispatchQueue(label: "DockTwin.clicks", qos: .userInteractive)
+
+// MARK: - Klicks im echten Dock
+
+/// Ein gewöhnlicher Klick ist kurz, ohne Ziehen und ohne Sondertaste. Alles andere gehört allein dem echten Dock:
+/// lang drücken öffnet dort das Menü, Ziehen ordnet um, ⌘ und ⌥ haben eigene Aufgaben.
+func isPlainClick(seconds: Double, moved: CGFloat, flags: CGEventFlags) -> Bool {
+    seconds < 0.35 && moved <= 2
+        && flags.isDisjoint(with: [.maskCommand, .maskAlternate, .maskControl, .maskShift, .maskSecondaryFn])
+}
+
+/// Das App-Symbol im echten Dock an dieser Stelle. nil, wenn dort keins liegt oder das Dock gerade etwas anderes zeigt
+/// (Mission Control hängt sich als weiteres Element neben die Leiste, ein offenes Menü an sein Symbol).
+func dockAppItem(at p: CGPoint, dock pid: pid_t) -> AXUIElement? {
+    let dock = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(dock, 0.2)
+    guard let kids = axCopy(dock, kAXChildrenAttribute) as? [AXUIElement], kids.count == 1,
+          axCopy(kids[0], kAXRoleAttribute) as? String == kAXListRole,
+          let items = axCopy(kids[0], kAXChildrenAttribute) as? [AXUIElement],
+          !items.contains(where: { axCopy($0, "AXShownMenuUIElement") != nil }) else { return nil }
+    var hit: AXUIElement?
+    guard AXUIElementCopyElementAtPosition(dock, Float(p.x), Float(p.y), &hit) == .success, let item = hit,
+          axCopy(item, kAXSubroleAttribute) as? String == "AXApplicationDockItem" else { return nil }
+    return item
+}
+
+/// Die laufende App zu einem Symbol. Läuft sie mehrfach, ist unklar, welche gemeint ist: dann nil.
+func runningApp(of item: AXUIElement) -> NSRunningApplication? {
+    guard let u = axCopy(item, kAXURLAttribute) as? URL else { return nil }
+    // Safari liegt woanders, als das Dock sagt. Darum zählt zuerst die Kennung.
+    let apps = Bundle(url: u)?.bundleIdentifier.map { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
+        ?? NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.standardizedFileURL.path == u.standardizedFileURL.path }
+    return apps.count == 1 ? apps[0] : nil
+}
+
+/// Was statt des gewöhnlichen Klicks passieren soll. nil: Das Dock macht es wie immer.
+func dockClickAction(at p: CGPoint, dock: pid_t) -> (() -> Void)? {
+    let all = activeDisplays()
+    guard all.count > 1, let here = all.first(where: { $0.bounds.contains(p) })?.id,
+          let item = dockAppItem(at: p, dock: dock), let app = runningApp(of: item), !app.isHidden,
+          let w = windowToFocus(appWindows(app), on: here, displays: all) else { return nil }
+    return {
+        let done = activateSingleWindow(app, w)
+        axRaise(w.el)
+        if !done { _ = axPress(item) }                    // dann doch der gewöhnliche Klick
+    }
+}
+
+/// Ein Klick auf eine App im echten Dock holt alle ihre Fenster nach vorn, auch die auf den anderen Bildschirmen.
+/// Hat sie eines auf dem angeklickten Bildschirm, übernehmen wir den Klick und holen nur dieses.
+///
+/// Mitgelesen wird nur, was macOS dem Dock selbst zustellt, und davon nur die linke Maustaste. Drücken und Ziehen gehen
+/// immer unverändert durch. Erst das Loslassen bekommt eine andere Stelle: Für das Dock ist der Klick damit abgebrochen,
+/// als hätte man daneben losgelassen. Ist irgendetwas unklar oder dauert es zu lange, gilt der Klick wie immer.
+final class DockClicks {
+    private final class Press {
+        let at: CGPoint, since = CACurrentMediaTime(), ready = DispatchSemaphore(value: 0)
+        var moved: CGFloat = 0
+        var act: (() -> Void)?                            // steht fest, sobald `ready` kommt
+        init(at: CGPoint) { self.at = at }
+        func track(_ p: CGPoint) { moved = max(moved, abs(p.x - at.x), abs(p.y - at.y)) }
+    }
+    private var tap: CFMachPort?, pid: pid_t = 0
+    private var press: Press?                             // nur im Thread der Maus
+    /// So lange darf das Loslassen auf die Antwort warten. Beim Tippen aufs Trackpad liegen beide dicht beieinander.
+    private let patience = 0.12
+
+    /// Gehört zum laufenden Dock. nil = nicht eingreifen. Startet das Dock neu, braucht es eine neue Verbindung.
+    func watch(_ dock: pid_t?) {
+        let wanted = dock ?? 0
+        if wanted == pid, wanted == 0 || tap.map({ CFMachPortIsValid($0) }) == true { return }
+        if let t = tap { CFMachPortInvalidate(t) }        // sein Thread endet binnen einer Minute
+        tap = nil; pid = 0
+        if wanted > 0 && AXIsProcessTrusted() { start(wanted) }
+    }
+
+    private func start(_ dock: pid_t) {
+        let types: [CGEventType] = [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
+        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << CGEventMask($1.rawValue)) }
+        guard let t = CGEvent.tapCreateForPid(pid: dock, place: .headInsertEventTap, options: .defaultTap,
+                                              eventsOfInterest: mask, callback: { _, type, ev, info in
+            Unmanaged<DockClicks>.fromOpaque(info!).takeUnretainedValue().handle(type, ev)
+            return Unmanaged.passUnretained(ev)
+        }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return }
+        tap = t; pid = dock
+        let th = Thread { [self] in                       // hält sich selbst, bis die Verbindung endet
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
+            CGEvent.tapEnable(tap: t, enable: true)
+            while CFMachPortIsValid(t) { CFRunLoopRunInMode(.defaultMode, 60, false) }
+            withExtendedLifetime(self) {}
+        }
+        th.qualityOfService = .userInteractive
+        th.start()
+        log("Clicks in the real Dock bring forward the window on its display")
+    }
+
+    /// Austauschbar für die Prüfungen. Läuft auf clickQueue, nie im Thread der Maus.
+    var takeOver = dockClickAction
+
+    func handle(_ type: CGEventType, _ ev: CGEvent) {
+        switch type {
+        case .leftMouseDown:
+            press = nil
+            guard isPlainClick(seconds: 0, moved: 0, flags: ev.flags) else { return }
+            let p = Press(at: ev.location), dock = pid
+            press = p
+            clickQueue.async { [self] in p.act = takeOver(p.at, dock); p.ready.signal() }
+        case .leftMouseDragged:
+            press?.track(ev.location)
+        case .leftMouseUp:
+            guard let p = press else { return }
+            press = nil
+            p.track(ev.location)
+            guard isPlainClick(seconds: CACurrentMediaTime() - p.since, moved: p.moved, flags: ev.flags),
+                  p.ready.wait(timeout: .now() + patience) == .success, let act = p.act else { return }
+            let b = activeDisplays().first { $0.bounds.contains(p.at) }?.bounds ?? .zero
+            guard !b.isEmpty else { return }
+            ev.location = CGPoint(x: b.midX, y: b.midY)   // weit weg vom Dock, der Zeiger bleibt, wo er ist
+            clickQueue.async(execute: act)
+        default:                                          // macOS hat die Verbindung angehalten
+            press = nil
+            if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
+        }
+    }
+}
+
+/// Stellt Fenster um, ohne die Oberfläche aufzuhalten. Danach folgt `done`.
+func placeWindows(_ list: [(AppWindow, CGRect)], in area: CGRect, then done: @escaping () -> Void) {
+    windowQueue.async {
+        settle(list.map { ($0.0, $0.1) }, in: area) { usleep(useconds_t($0 * 1000)) }
+        DispatchQueue.main.async(execute: done)
+    }
+}
+
+/// Die Nummer aus `tag` (etwa „v1.10.0“), wenn sie neuer ist als `version`. Vorabfassungen zählen nicht.
+func newer(_ tag: String, than version: String) -> String? {
+    let v = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+    guard v.range(of: "^[0-9]+(\\.[0-9]+)+$", options: .regularExpression) != nil,
+          v.compare(version, options: .numeric) == .orderedDescending else { return nil }
+    return v
+}
+
+/// Fragt GitHub nach der neuesten Fassung. Über den Mac und seine Sprache verrät die Anfrage nichts.
+func askLatest(_ done: @escaping (String?) -> Void) {
+    let cfg = URLSessionConfiguration.ephemeral
+    cfg.httpAdditionalHeaders = ["User-Agent": "DockTwin", "Accept-Language": "en"]
+    let session = URLSession(configuration: cfg)
+    session.dataTask(with: URL(string: "https://api.github.com/repos/docktwin356/DockTwin/releases/latest")!) { data, _, _ in
+        let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        DispatchQueue.main.async { done(json?["tag_name"] as? String) }
+    }.resume()
+    session.finishTasksAndInvalidate()
+}
+
+/// Die laufende App dazu, wenn es eine gibt. Darf auch neben der Oberfläche gefragt werden.
+func findApp(_ bundleID: String?, _ url: URL?) -> NSRunningApplication? {
+    if let b = bundleID, let a = NSRunningApplication.runningApplications(withBundleIdentifier: b).first { return a }
+    guard let u = url else { return nil }
+    return NSWorkspace.shared.runningApplications.first { $0.bundleURL?.standardizedFileURL.path == u.standardizedFileURL.path }
+}
+
+/// Holt eine laufende App nach vorn, auch wenn sie ausgeblendet ist.
+func openApp(_ app: NSRunningApplication) {
+    guard let u = app.bundleURL else { return }
+    let cfg = NSWorkspace.OpenConfiguration()
+    cfg.activates = true
+    NSWorkspace.shared.openApplication(at: u, configuration: cfg, completionHandler: nil)
+}
+
+/// Nur wenn Fenster auf mehreren Bildschirmen offen sind, ersetzen wir den gewöhnlichen Dock-Klick.
+/// Auch wenn das Hauptfenster schon hier liegt, würde der Klick die Fenster der anderen Bildschirme mitbringen.
+func windowToFocus(_ windows: [AppWindow], on id: UInt32, displays: [(id: UInt32, bounds: CGRect)]) -> AppWindow? {
+    guard !windows.contains(where: { $0.modal }) else { return nil }
+    var here: AppWindow?, elsewhere = false
+    for w in windows where !w.minimized {
+        guard let screen = displayHolding(w.frame, in: displays) else { continue }
+        if screen != id { elsewhere = true }
+        else if here == nil || w.main { here = w }
+    }
+    return elsewhere ? here : nil
+}
+
+/// Während eine App aktiv ist, reicht AXRaise. Bei ihrem Hauptfenster genügt die normale
+/// Aktivierung ohne .activateAllWindows. Für ein anderes Fenster müssen wir macOS die Nummer nennen.
+func activateSingleWindow(_ app: NSRunningApplication, _ window: AppWindow) -> Bool {
+    guard !app.isTerminated, !app.isHidden else { return false }
+    if app.isActive { return true }
+    if window.main { return app.activate(options: []) }
+    return activateByNumber(app.processIdentifier, window.el)
+}
+
+/// WindowServer erwartet je zwei Koordinaten für Bildschirm und Fenster als Double.
+/// Die Aktivierung darf weder ein Bedienelement treffen noch Sondertasten auslösen.
+func activationRecord(for number: CGWindowID) -> Data {
+    var record = Data(count: 248)
+    record.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+        bytes.storeBytes(of: UInt32(bytes.count), toByteOffset: 4, as: UInt32.self)
+        for offset in [16, 24, 32, 40] {
+            bytes.storeBytes(of: -1_000_000.0, toByteOffset: offset, as: Double.self)
+        }
+        bytes.storeBytes(of: number, toByteOffset: 60, as: CGWindowID.self)
+    }
+    return record
+}
+
+/// Wie bei spacesQuery sind die nicht öffentlichen macOS-Funktionen optional. Fehlen sie,
+/// bleibt der bisherige Weg über das echte Dock. Diese Funktion gilt nur für einen Klick des Nutzers.
+private let activateByNumber: (pid_t, AXUIElement) -> Bool = {
+    typealias ProcessID = @convention(c) (pid_t, UnsafeMutablePointer<ProcessSerialNumber>) -> OSStatus
+    typealias WindowID = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
+    typealias Activate = @convention(c) (UnsafePointer<ProcessSerialNumber>, CGWindowID, UInt32) -> OSStatus
+    typealias Post = @convention(c) (UnsafePointer<ProcessSerialNumber>, UnsafeRawPointer) -> OSStatus
+    let lib = dlopen(nil, RTLD_LAZY)
+    guard let postSymbol = dlsym(lib, "SLPSPostEventRecordTo"),
+          let p = dlsym(lib, "GetProcessForPID"), let w = dlsym(lib, "_AXUIElementGetWindow"),
+          let a = dlsym(lib, "_SLPSSetFrontProcessWithOptions") else { return { _, _ in false } }
+    let processID = unsafeBitCast(p, to: ProcessID.self), windowID = unsafeBitCast(w, to: WindowID.self)
+    let activate = unsafeBitCast(a, to: Activate.self)
+    let post = unsafeBitCast(postSymbol, to: Post.self)
+    return { expectedPID, element in
+        var psn = ProcessSerialNumber(), number = kCGNullWindowID, pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success, pid == expectedPID, pid > 0,
+              windowID(element, &number) == .success, number != kCGNullWindowID,
+              processID(pid, &psn) == noErr else { return false }
+        // AppKit wartet bei einem Fensterwechsel per Klick auf den Abschluss der Aktivierung.
+        // Nur das Ziel erhält das Paar von Aktivierungsereignissen, weit außerhalb des Inhalts.
+        // Ohne dieses Paar kann die App aktiv sein, ohne ein Fenster für die Tastatur zu haben.
+        let userGenerated: UInt32 = 0x200
+        guard activate(&psn, number, userGenerated) == noErr else { return false }
+        var record = activationRecord(for: number)
+        return record.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+            guard let base = bytes.baseAddress else { return false }
+            for type: UInt8 in [1, 2] {   // zusammengehöriges Drücken und Loslassen
+                bytes[8] = type
+                guard post(&psn, base) == noErr else { return false }
+            }
+            return true
+        }
+    }
+}()
+
+/// Der Bildschirm, auf dem der größte Teil eines Fensters liegt. nil: auf keinem.
+func displayHolding(_ frame: CGRect, in displays: [(id: UInt32, bounds: CGRect)]) -> UInt32? {
+    let parts = displays.map { ($0.id, $0.bounds.intersection(frame)) }.filter { !$0.1.isEmpty }
+    return parts.max { $0.1.width * $0.1.height < $1.1.width * $1.1.height }?.0
+}
+
+/// Ein Fenster zieht auf einen anderen Bildschirm um. `a` und `b` sind die freien Flächen ohne Menüleiste und Dock.
+/// Gleiche Größe, im Verhältnis gleiche Stelle, nie größer als der Platz. Füllte es seine Fläche, füllt es auch die
+/// neue, samt der schmalen Ränder, die macOS beim Kacheln lässt.
+func carried(_ w: CGRect, from a: CGRect, to b: CGRect) -> CGRect {
+    func fit(_ lo: CGFloat, _ len: CGFloat, _ aLo: CGFloat, _ aLen: CGFloat, _ bLo: CGFloat, _ bLen: CGFloat) -> (CGFloat, CGFloat) {
+        let before = max(0, lo - aLo), after = max(0, aLo + aLen - lo - len)
+        if before <= 20 && after <= 20 { return ((bLo + before).rounded(), (bLen - before - after).rounded(.down)) }
+        let size = min(len, bLen), share = min(1, before / (before + after))
+        return ((bLo + share * (bLen - size)).rounded(), size.rounded(.down))
+    }
+    let (x, width) = fit(w.minX, w.width, a.minX, a.width, b.minX, b.width)
+    let (y, height) = fit(w.minY, w.height, a.minY, a.height, b.minY, b.height)
+    return CGRect(x: x, y: y, width: width, height: height)
+}
+
 /// Wohin der Nutzer Fenster selbst gelegt hat: Dort bleiben sie, auch über dem Dock (wie beim echten Dock).
 /// Die Ausnahme gilt nur an dieser Stelle. Verschiebt macOS das Fenster, etwa beim Umstecken, wandert sie nicht mit.
 /// Wer ein Fenster ausblendet oder den Space wechselt, findet es danach so vor, wie er es gelassen hat.
@@ -827,6 +1176,9 @@ struct PlacedWindows {
     }
 }
 
+/// Ersetzbar, damit in den Prüfungen nicht die echte Maus mitredet.
+var mouseHeld: () -> Bool = { NSEvent.pressedMouseButtons != 0 }
+
 final class WindowKeeper {
     var seenCount: [Int: Int] = [:]
     var gaveUp: [Int: CGRect] = [:]
@@ -844,7 +1196,7 @@ final class WindowKeeper {
     /// Hält die Fenster auf dem Dock-Bildschirm vom Dock frei.
     func tick(_ windows: [SeenWindow], displayID: CGDirectDisplayID, screen: NSScreen, reserved: CGFloat, dragged: Int?, fix doFix: Bool) {
         let db = CGDisplayBounds(displayID)                       // oben-links-Koordinaten
-        let buttonsUp = NSEvent.pressedMouseButtons == 0
+        let buttonsUp = !mouseHeld()
         var others = Set(movedByUs.keys)
         if CACurrentMediaTime() < settleUntil { others.formUnion(windows.map { $0.num }.filter { $0 != dragged }) }
         placed.note(Dictionary(windows.map { ($0.num, $0.bounds) }) { $1 }, mouseDown: !buttonsUp,
@@ -1078,7 +1430,7 @@ func atPanelEdge(_ m: CGPoint, of f: CGRect, side: Int, screens: [CGRect]) -> Bo
     return gap <= (screens.contains { $0.contains(beyond) } ? 8 : edgeReach)
 }
 
-let menuGap: CGFloat = 12        // Abstand zwischen Symbol und Menü in einem kompakten Dock
+let menuGap: CGFloat = 12        // Abstand zwischen Symbol und Menü
 let menuInset: CGFloat = 5       // macOS setzt den ersten Eintrag an die genannte Stelle, das Menü beginnt so weit darüber
 
 /// Wo das Menü neben einem Symbol aufgeht: darüber, rechts oder links davon, je nach Rand.
@@ -1096,6 +1448,26 @@ func visibleSize(_ menu: NSMenu) -> NSSize {
     let shown = NSMenu()
     for item in menu.items where !item.isAlternate { shown.addItem(item.copy() as! NSMenuItem) }
     return shown.size
+}
+
+func menuLimit(side: Int, icon: CGRect) -> CGFloat? {
+    side == 0 ? icon.maxY + 4 : nil
+}
+
+class DockMenu: NSMenu, NSMenuDelegate {
+    var above: CGFloat?
+
+    convenience init(above: CGFloat?) {
+        self.init(title: "")
+        self.above = above
+        delegate = self
+    }
+
+    /// Lange Listen bleiben über dem Dock. Sonst läge der Zeiger schon beim Aufklappen auf ihnen.
+    func confinementRect(for menu: NSMenu, on screen: NSScreen?) -> NSRect {
+        guard let y = above, let v = screen?.visibleFrame, y < v.maxY else { return .zero }
+        return NSRect(x: v.minX, y: y, width: v.width, height: v.maxY - y)
+    }
 }
 
 /// Dateien lassen sich auf Apps und in den Papierkorb legen.
@@ -1150,8 +1522,10 @@ final class MirrorButton: NSButton {
     var onMenu: () -> Void = {}
     var onDrop: ([URL]) -> Bool = { _ in false }
     var stillDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
+    var onTouch: () -> Void = {}
 
     private func whileBusy(_ body: () -> Void) {
+        onTouch()
         let panel = window as? CompactPanel
         panel?.busy = true
         body()
@@ -1209,6 +1583,224 @@ final class MirrorButton: NSButton {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { onDrop(droppedFiles(sender)) }
 }
 
+// MARK: Ordner aufklappen
+
+/// Ein Eintrag in einem aufgeklappten Ordner. `folder`: lässt sich selbst wieder aufklappen.
+struct FolderItem { let url: URL; let name: String; let folder: Bool; var icon: NSImage? = nil }
+
+/// Inhalt eines Ordners, sortiert wie im Dock: 2 hinzugefügt, 3 geändert, 4 erstellt (Neuestes zuerst), 5 Art, sonst Name.
+/// nil = nicht zu lesen: weg, kein Ordner oder nicht erlaubt.
+func folderItems(_ dir: URL, order: Int) -> [FolderItem]? {
+    let by = [2: URLResourceKey.addedToDirectoryDateKey, 3: .contentModificationDateKey, 4: .creationDateKey, 5: .localizedTypeDescriptionKey][order]
+    let keys = [.localizedNameKey, .isDirectoryKey, .isPackageKey] + (by.map { [$0] } ?? [])
+    func list(_ dir: URL) -> [URL]? {
+        try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys, options: .skipsHiddenFiles)
+    }
+    func read(_ dir: URL) -> [(item: FolderItem, date: Date, type: String)]? {
+        (list(dir) ?? list(dir.resolvingSymlinksInPath()))?.map { u in
+            let v = try? u.resourceValues(forKeys: Set(keys)), value = by.flatMap { v?.allValues[$0] }
+            return (FolderItem(url: u, name: v?.localizedName ?? u.lastPathComponent, folder: v?.isDirectory == true && v?.isPackage != true),
+                    value as? Date ?? .distantPast, value as? String ?? "")
+        }
+    }
+    guard var all = read(dir) else { return nil }
+    // „Programme“ liegt auf der Platte an drei Stellen, der Finder zeigt sie als einen Ordner. Safari steht nur in der letzten.
+    if ["/Applications", "/Applications/Utilities"].contains(dir.path) {
+        for place in ["/System", "/System/Cryptexes/App/System"] {
+            all += (read(URL(fileURLWithPath: place + dir.path)) ?? []).filter { new in
+                !new.item.folder || !all.contains { $0.item.folder && $0.item.url.lastPathComponent == new.item.url.lastPathComponent }
+            }
+        }
+    }
+    return all.sorted { a, b in
+        if a.date != b.date { return a.date > b.date }
+        let type = a.type.localizedStandardCompare(b.type)
+        return (type == .orderedSame ? a.item.name.localizedStandardCompare(b.item.name) : type) == .orderedAscending
+    }.map { $0.item }
+}
+
+/// So viele Zeilen zeigt ein aufgeklappter Ordner. Nach Datum sortiert zählt nur das Neueste.
+func folderRows(_ order: Int) -> Int { (2...4).contains(order) ? 25 : 500 }
+
+/// Dasselbe samt den Symbolen für die Zeilen. Auch die liest besser nicht die Oberfläche: Im Netz kann jedes einzelne dauern.
+func folderList(_ dir: URL, order: Int) -> [FolderItem]? {
+    guard var all = folderItems(dir, order: order) else { return nil }
+    for i in all.indices.prefix(folderRows(order)) {
+        all[i].icon = (try? all[i].url.resourceValues(forKeys: [.effectiveIconKey]))?.effectiveIcon as? NSImage
+        all[i].icon?.size = NSSize(width: 16, height: 16)
+    }
+    return all
+}
+
+/// „Sortiert nach“ für diesen Ordner aus den Dock-Einstellungen, 1 = Name.
+func folderOrder(_ dir: URL) -> Int {
+    guard let t = dockTile(kind: .folder, url: dir, bundleID: nil), let tiles = dockPref(t.key) as? [Any], tiles.indices.contains(t.index),
+          let data = (tiles[t.index] as? [String: Any])?["tile-data"] as? [String: Any] else { return 1 }
+    return (data["arrangement"] as? NSNumber)?.intValue ?? 1
+}
+
+/// Liest neben der Oberfläche. Meist ist die Liste sofort da. Fragt macOS erst um Erlaubnis oder antwortet ein Netzlaufwerk
+/// nicht, geht es nach 0,1 s ohne sie weiter, und sie kommt nach (`late`).
+func readAside<T>(_ read: @escaping () -> T, then done: @escaping (_ result: T, _ late: Bool) -> Void) {
+    var result: T?
+    let work = DispatchWorkItem { result = read() }
+    DispatchQueue.global(qos: .userInitiated).async(execute: work)
+    if work.wait(timeout: .now() + 0.1) == .success { return done(result!, false) }
+    work.notify(queue: .global(qos: .userInitiated)) {
+        // Nicht über `DispatchQueue.main`: Geht aus so einem Block heraus ein Menü auf, kommt dort nichts mehr an, bis es zu ist.
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) { done(result!, true) }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+    }
+}
+
+/// Eine Liste kommt erst nach `age` Sekunden: Will sie noch jemand sehen? Nicht, wer inzwischen getippt oder woanders geklickt hat.
+/// Ein Klick gerade eben zählt nicht, er kann die Antwort auf die Frage von macOS nach der Erlaubnis sein.
+func stillWanted(after age: Double, click: Double, key: Double) -> Bool {
+    age <= 30 && key >= age && (click >= age || click < 1)
+}
+
+/// Seit wann nichts mehr getippt und geklickt wurde. Ersetzbar, denn während der Prüfungen darf jemand an diesem Mac arbeiten.
+var sinceKey = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) }
+var sinceClick = {
+    min(CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .leftMouseDown),
+        CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .rightMouseDown))
+}
+
+/// Ein Ordner als Menü, wie die Ansicht „Liste“ im echten Dock. Unterordner werden erst gelesen, wenn man sie aufklappt.
+final class FolderMenu: DockMenu {
+    private let dir: URL, order: Int
+    private let read: (URL, Int) -> [FolderItem]?
+    private let choose: (URL, Bool) -> Void                 // true = im Finder zeigen
+    private var filled = false
+
+    init(_ dir: URL, order: Int, above: CGFloat?, read: @escaping (URL, Int) -> [FolderItem]?, choose: @escaping (URL, Bool) -> Void) {
+        self.dir = dir; self.order = order; self.read = read; self.choose = choose
+        super.init(title: "")
+        self.above = above
+        autoenablesItems = false
+        delegate = self
+    }
+
+    required init(coder: NSCoder) { fatalError("not used") }
+
+    func fill(_ items: [FolderItem]) {
+        filled = true
+        removeAllItems()
+        for i in items.prefix(folderRows(order)) {
+            // Sehr lange Namen in der Mitte kürzen, sonst wird das Menü so breit wie der Bildschirm.
+            let long = i.name.count > 50
+            let row = add(long ? "\(i.name.prefix(30))…\(i.name.suffix(19))" : i.name, i.url,
+                          submenu: i.folder ? FolderMenu(i.url, order: order, above: above, read: read, choose: choose) : nil)
+            if long { row.toolTip = i.name }
+            row.image = i.icon
+            setPrivateInt(row, "setPreferredImageVisibility:", 1)      // ab macOS 27 zeigen Menüs Bilder nur noch auf Wunsch
+        }
+        if !items.isEmpty { addItem(.separator()) }
+        let more = items.count - folderRows(order)
+        add(more > 0 ? L("\(more) More in Finder", "\(more) weitere im Finder") : L("Open in Finder", "Im Finder öffnen"), dir)
+    }
+
+    @discardableResult
+    private func add(_ title: String, _ url: URL, submenu: NSMenu? = nil) -> NSMenuItem {
+        let row = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        row.submenu = submenu
+        row.target = self
+        row.action = #selector(pick)                        // nach `submenu`: So lässt sich auch ein Unterordner anklicken
+        row.representedObject = url
+        addItem(row)
+        return row
+    }
+
+    @objc private func pick(_ row: NSMenuItem) {
+        let mods = NSEvent.modifierFlags.union(NSApp.currentEvent?.modifierFlags ?? [])
+        if let u = row.representedObject as? URL { choose(u, mods.contains(.command)) }
+    }
+
+    @objc func menuNeedsUpdate(_ menu: NSMenu) {
+        guard !filled else { return }
+        filled = true
+        addItem(withTitle: L("Loading…", "Wird geladen …"), action: nil, keyEquivalent: "").isEnabled = false
+        readAside({ [read, dir, order] in read(dir, order) }) { [weak self] items, _ in self?.fill(items ?? []) }
+    }
+}
+
+// MARK: Fenster-Vorschau mit DockDoor
+
+/// Vier Zeichen als Zahl, so benennen Apple Events ihre Befehle und Angaben.
+func fourCC(_ s: String) -> UInt32 { s.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
+
+/// Der Zeiger ruht auf einem Symbol. Meldet sich einmal, wenn die Wartezeit um ist, und dann erst wieder nach dem Verlassen.
+struct HoverRest {
+    private var key: String?
+    private var due = CFTimeInterval.infinity
+
+    /// `delay` wird je Symbol nur einmal nachgesehen.
+    mutating func update(_ now: String?, at t: CFTimeInterval, after delay: @autoclosure () -> CFTimeInterval) -> Bool {
+        if now != key { key = now; due = now == nil ? .infinity : t + delay() }
+        guard t >= due - 0.001 else { return false }
+        due = .infinity
+        return true
+    }
+
+    /// Geklickt, Menü geöffnet oder Datei darüber: hier nichts mehr melden.
+    mutating func skip(_ now: String?) { key = now; due = .infinity }
+}
+
+/// DockDoor zeigt auf dem echten Dock beim Draufgehen eine Vorschau der Fenster. Für die Kopien bittet DockTwin es darum.
+/// Es ist eine eigene App, ohne sie passiert nichts. Die Befehle stehen in seinem AppleScript-Wörterbuch.
+struct DockDoor {
+    let pid: pid_t
+    let delay: CFTimeInterval            // so lange muss der Zeiger ruhen, wie auf dem echten Dock
+
+    static let id = "com.ethanbills.DockDoor"
+    static var installed: Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil }
+    static var running: pid_t? { NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.processIdentifier }
+
+    /// nil: läuft gerade nicht, oder die Vorschau am Dock ist dort ausgeschaltet.
+    static func current() -> DockDoor? {
+        guard let pid = running else { return nil }
+        CFPreferencesAppSynchronize(id as CFString)
+        func pref(_ key: String) -> NSNumber? { CFPreferencesCopyAppValue(key as CFString, id as CFString) as? NSNumber }
+        guard pref("enableDockPreviews")?.boolValue ?? true else { return nil }
+        return DockDoor(pid: pid, delay: pref("openDelay")?.doubleValue ?? 0.2)
+    }
+
+    /// Erlaubnis „DockDoor steuern“. Mit `ask` fragt macOS beim ersten Mal und wartet auf die Antwort: nie im Hauptthread.
+    static func permission(ask: Bool) -> OSStatus {
+        guard let pid = running else { return OSStatus(procNotFound) }
+        return AEDeterminePermissionToAutomateTarget(NSAppleEventDescriptor(processIdentifier: pid).aeDesc, fourCC("DKDR"), typeWildCard, ask)
+    }
+
+    /// Fenster von `app` über dem Symbol zeigen. Der Rahmen zählt von unten links, die Stelle (`atps`) von oben links:
+    /// An ihr erkennt DockDoor den Bildschirm.
+    func show(app: pid_t, icon: NSRect) -> NSAppleEventDescriptor {
+        func list(_ v: [CGFloat]) -> String { v.map { String(format: "%.1f", $0) }.joined(separator: ",") }
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        return event("shpr", ["----": "\(app)", "bytp": "pid", "dkpo": "bottom",
+                              "atps": list([icon.midX, top - icon.midY]),
+                              "dkfr": list([icon.minX, icon.minY, icon.width, icon.height])])
+    }
+
+    func hide() -> NSAppleEventDescriptor { event("hdpr", [:]) }
+
+    private func event(_ command: String, _ values: [String: String]) -> NSAppleEventDescriptor {
+        let e = NSAppleEventDescriptor(eventClass: fourCC("DKDR"), eventID: fourCC(command),
+                                       targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
+                                       returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        for (key, value) in values { e.setParam(NSAppleEventDescriptor(string: value), forKeyword: fourCC(key)) }
+        return e
+    }
+}
+
+/// Der Reihe nach und nicht im Hauptthread: Das Dock wartet nie auf DockDoor.
+let previewQueue = DispatchQueue(label: "DockDoor")
+
+/// Stockt die Reihe, weil macOS gerade nach der Erlaubnis fragt, kommt danach nichts Altes mehr nach.
+func previewSoon(_ work: @escaping () -> Void) {
+    let asked = CACurrentMediaTime()
+    previewQueue.async { if CACurrentMediaTime() - asked < 1 { work() } }
+}
+
 /// Rotes Kennzeichen. Klicks gehen durch auf das Symbol darunter.
 final class MirrorBadge: NSTextField {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -1219,6 +1811,26 @@ final class MirrorDot: NSView {}
 
 let compactSizes = [32, 48, 64, 80]
 let compactGap: CGFloat = 4      // Abstand zwischen den Symbolen eines kompakten Panels
+
+/// Symbolgröße in Ruhe: die eingestellte oder so groß, dass alles nebeneinander passt, wie im echten Dock.
+/// `units` = Länge des ganzen Docks in Symbolgrößen.
+func fittingTile(_ tile: CGFloat, length: CGFloat, units: CGFloat) -> CGFloat {
+    let room = length * 0.96 - 13                        // länger wird das echte Dock nicht (gemessen)
+    return units * tile > room ? max(16, room / units) : tile
+}
+
+/// Symbolgröße genau unter dem Zeiger. Auf einem schmaleren Bildschirm ist das echte Dock (`real`) in Ruhe kleiner als die
+/// Kopie (`base`) und wächst deshalb stärker, als die Einstellung (`large`) hier ausmacht. Die Kopie wächst genauso stark mit.
+func magnifiedTile(_ base: CGFloat, large: CGFloat, real: CGFloat) -> CGFloat {
+    max(base, large, min(largestTile, base * large / real))
+}
+
+/// So vergrößert das echte Dock (gemessen am 22.12.2026, auf 0,01 Punkte genau): Jede Kante rückt vom Zeiger weg, die Symbole
+/// werden dadurch breiter. `d` = Abstand der Kante vom Zeiger in Symbolbreiten, Ergebnis je Punkt, den das Symbol genau
+/// unter dem Zeiger wächst.
+func edgeShift(_ d: CGFloat) -> CGFloat {
+    sin(.pi / 2 * min(1, max(-1, d / magnifySlots))) / (2 * sin(.pi / 4 / magnifySlots))
+}
 
 /// Lage eines kompakten Panels: side 0 = unten, 1 = links, 2 = rechts. Bei Platzmangel werden die Symbole kleiner.
 func compactLayout(in f: CGRect, side: Int, tile: CGFloat, count: Int) -> (frame: CGRect, slot: CGFloat)? {
@@ -1308,7 +1920,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let win = compactPanels[id] ?? CompactPanel(level: panel.level)
             compactPanels[id] = win
             // Gedrückt, Menü offen oder eine Datei darüber: später neu aufbauen, sonst ginge der Klick verloren.
-            if win.busy || NSEvent.pressedMouseButtons != 0 && win.frame.contains(NSEvent.mouseLocation) { continue }
+            if win.busy || mouseHeld() && win.frame.contains(NSEvent.mouseLocation) { continue }
             let signature = "\(frame)-\(side)-\(indicatorsPref)" + live.map {
                 "\($0.id)\($0.title)\($0.renderedKey)\($0.badge ?? "")\($0.running)\(dimmed($0))"
             }.joined(separator: "|")
@@ -1330,9 +1942,10 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let pos = CGFloat(i) * slot + 6
                 let button = MirrorButton(frame: NSRect(x: side == 0 ? pos : 6, y: side == 0 ? 6 : frame.height - pos - slot, width: slot, height: slot))
                 button.entry = e
-                button.onOpen = { [weak self] in self?.activate(e, mods: $0) }
-                button.onMenu = { [weak self, weak button] in if let b = button { self?.showMenu(e, beside: b, side: side) } }
+                button.onOpen = { [weak self] in self?.activate(e, mods: $0, on: id) }
+                button.onMenu = { [weak self, weak button] in if let b = button { self?.showMenu(e, beside: b, side: side, on: id) } }
                 button.onDrop = { [weak self] in self?.receive($0, on: e) ?? false }
+                button.onTouch = { [weak self] in self?.dismissPreview("\(id)-\(e.id)") }
                 button.registerForDraggedTypes([.fileURL])
                 button.cell?.setAccessibilityElement(false)
                 button.isBordered = false
@@ -1390,6 +2003,56 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    var rest = HoverRest()
+    var touched: NSPoint?                 // hier wurde zuletzt gedrückt, seither steht der Zeiger still
+    var touches = 0                       // wie oft auf eine Kopie gedrückt wurde
+    var previewAsked = false              // DockDoor zeigt vielleicht gerade eine Vorschau für uns
+    var dockDoor: () -> DockDoor? = DockDoor.current
+    var sendPreview: (NSAppleEventDescriptor) -> Void = { e in
+        previewSoon { _ = try? e.sendEvent(options: [.noReply, .dontRecord], timeout: 1) }
+    }
+
+    /// Symbol unter dem Zeiger mit seinem Rahmen, so groß wie gerade gezeichnet. Nur Docks am unteren Rand:
+    /// DockDoor zeigt die Vorschau immer über dem Symbol, am Seitenrand läge sie auf dem Dock.
+    func hoveredIcon(_ m: NSPoint) -> (key: String, entry: Entry, frame: NSRect)? {
+        if hovering, inZone(m), let sf = screen?.frame, let e = entry(at: m) {
+            let f = NSRect(x: e.slotX, y: slabRect.minY, width: e.slotW, height: e.iconRect.maxY - slabRect.minY)
+            return ("\(displayID)-\(e.id)", e, f.intersection(sf))              // ganz außen ragt es über den Rand
+        }
+        for (id, win) in compactPanels where win.side == 0 && !win.ignoresMouseEvents {
+            for case let button as MirrorButton in win.contentView?.subviews ?? [] {
+                let f = button.frame.offsetBy(dx: win.frame.minX, dy: win.frame.minY)
+                if f.contains(m), let e = button.entry { return ("\(id)-\(e.id)", e, f) }
+            }
+        }
+        return nil
+    }
+
+    /// Ruht der Zeiger auf einer laufenden App, zeigt DockDoor ihre Fenster wie auf dem echten Dock (alle 0,1 s).
+    func previewTick(mouse m: NSPoint = NSEvent.mouseLocation, pressed: Bool = NSEvent.pressedMouseButtons != 0,
+                     now: CFTimeInterval = CACurrentMediaTime()) {
+        guard UserDefaults.standard.bool(forKey: "dockDoorPreviews"), m != touched,
+              !menuOpen, !compactPanels.values.contains(where: { $0.busy }) else { return }
+        touched = pressed ? m : nil
+        let hit = hoveredIcon(m)
+        if pressed { rest.skip(hit?.key); return }                    // eine Datei darüber
+        guard rest.update(hit?.key, at: now, after: dockDoor()?.delay ?? .infinity),
+              let door = dockDoor(), let hit, let app = runningApp(hit.entry) else { return }
+        previewAsked = true
+        sendPreview(door.show(app: app.processIdentifier, icon: hit.frame))
+    }
+
+    /// Geklickt oder Menü geöffnet: Vorschau weg, und auf diesem Symbol keine neue, bis der Zeiger es verlässt.
+    /// Rutschen Symbole unter dem stillen Zeiger weg, etwa weil die App startet, kommt auch keine.
+    func dismissPreview(_ key: String?, at m: NSPoint = NSEvent.mouseLocation) {
+        touched = m
+        touches += 1
+        rest.skip(key)
+        guard previewAsked else { return }
+        previewAsked = false
+        if let door = dockDoor() { sendPreview(door.hide()) }
+    }
+
     let root = RootView()
     let glass = makeGlass()
     let overlay = OverlayView()
@@ -1402,6 +2065,8 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var baseTile: CGFloat = 48
     var largeSize: CGFloat = 78
     var magnifyOn = true
+    var realTile: CGFloat = 48            // Symbolgröße und Platz des echten Docks auf seinem Bildschirm
+    var realLength: CGFloat = 1280
     var autohidePref = false
     var showHiddenPref = false
     var indicatorsPref = true
@@ -1435,6 +2100,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var trashFull = false
     var calendarDay = 0
     var renderBase: CGFloat = 48          // Ruhegröße, für die die Symbole gezeichnet sind
+    var renderPeak: CGFloat = 48          // und die größte unter dem Zeiger
     var colorSpaceTag = ""
     var iconTheme = ""                    // Symbol-Stil aus „Darstellung“ (leer = Standard)
     var appearanceObs: NSKeyValueObservation?
@@ -1446,6 +2112,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var labelFor: String?
     let keeper = WindowKeeper()
     let edge = EdgeGuard()
+    let dockClicks = DockClicks()
     var refreshPending = false
     var lastMode = ""
     var sourceHold = SourceHold()
@@ -1454,6 +2121,9 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusActions: [MenuAction] = []
 
     var autohide: Bool { fullscreenOnScreen || autohidePref }
+    /// Hält die große Kopie Fenster von sich fern, und wie viel Platz braucht sie unten?
+    var keepsClear: Bool { !autohidePref && UserDefaults.standard.object(forKey: "keepWindowsClear") as? Bool ?? true }
+    var reservedBelow: CGFloat { bottomGap + restSlabH + windowMargin }
     var fullyHidden: Bool { reveal == 0 && revealTarget == 0 }
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -1550,6 +2220,41 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         it.menu = menu
         statusItem = it
+        showNews()
+    }
+
+    // Neue Fassungen: DockTwin fragt nur, wenn man das im Menü einschaltet.
+    var latest = askLatest                       // ersetzbar, damit die Prüfungen nicht ins Internet gehen
+    var nextLook = 0.0
+    var tellsNews: Bool { UserDefaults.standard.bool(forKey: "tellNewVersion") }
+    var news: String? { newer(UserDefaults.standard.string(forKey: "latestVersion") ?? "", than: appVersion) }
+
+    func setTellsNews(_ on: Bool) {
+        let d = UserDefaults.standard
+        ["tellNewVersion", "latestVersion", "latestLook"].forEach(d.removeObject)
+        if on { d.set(true, forKey: "tellNewVersion"); nextLook = 0; lookForNews() }
+        showNews()
+    }
+
+    /// Fragt einmal am Tag. Kommt keine Antwort, etwa ohne Internet, eine Stunde später noch einmal.
+    func lookForNews() {
+        let d = UserDefaults.standard, now = CACurrentMediaTime()
+        guard tellsNews, now >= nextLook, abs(Date().timeIntervalSince1970 - d.double(forKey: "latestLook")) > 86_400 else { return }
+        nextLook = now + 3600
+        latest { [weak self] tag in
+            guard let self = self, let tag = tag, self.tellsNews else { return }      // inzwischen ausgeschaltet
+            d.set(tag, forKey: "latestVersion"); d.set(Date().timeIntervalSince1970, forKey: "latestLook")
+            self.showNews()
+        }
+    }
+
+    /// Ein Punkt neben dem Symbol in der Menüleiste.
+    func showNews() {
+        let text = news.map { L("DockTwin \($0) is available", "DockTwin \($0) ist da") }
+        statusItem?.length = text == nil ? NSStatusItem.squareLength : NSStatusItem.variableLength
+        statusItem?.button?.title = text == nil ? "" : "•"
+        statusItem?.button?.toolTip = text ?? "DockTwin"
+        statusItem?.button?.setAccessibilityLabel(text ?? "DockTwin")
     }
 
     /// Opening DockTwin again (Finder, Spotlight) brings the menu bar icon back.
@@ -1575,7 +2280,9 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             m.addItem(it)
             return it
         }
-        add("DockTwin \(appVersion)", nil)
+        let openLatest = { _ = NSWorkspace.shared.open(repoURL.appendingPathComponent("releases/latest")) }
+        add("DockTwin \(shownVersion)", nil)
+        if let v = news { add(L("Version \(v) Is Available…", "Version \(v) ist da …"), openLatest) }
         if !AXIsProcessTrusted() {
             add(L("⚠︎ Allow Accessibility Access…", "⚠︎ Bedienungshilfen erlauben …")) { [weak self] in self?.openAccessibilitySettings() }
         }
@@ -1622,10 +2329,20 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             on: d.object(forKey: "keepWindowsClear") as? Bool ?? true) {
             d.set(!(d.object(forKey: "keepWindowsClear") as? Bool ?? true), forKey: "keepWindowsClear")
         }
+        add(L("Windows Where You Click", "Fenster dort, wo du klickst"), on: windowsHere) { [weak self] in
+            if let self = self { d.set(!self.windowsHere, forKey: "windowsHere") }
+        }
         add(L("Keep the Real Dock on Its Display", "Echtes Dock auf seinem Bildschirm halten"),
             on: d.object(forKey: "keepDockInPlace") as? Bool ?? true) { [weak self] in
             d.set(!(d.object(forKey: "keepDockInPlace") as? Bool ?? true), forKey: "keepDockInPlace")
             self?.refreshSource()
+        }
+        if DockDoor.installed {
+            let on = d.bool(forKey: "dockDoorPreviews")
+            add(L("Window Previews with DockDoor", "Fenster-Vorschau mit DockDoor"), on: on) { [weak self] in self?.setPreviews(!on) }
+            if on, DockDoor.permission(ask: false) == OSStatus(errAEEventNotPermitted) {
+                add(L("⚠︎ Allow DockDoor Previews…", "⚠︎ Vorschau mit DockDoor erlauben …")) { [weak self] in self?.openAutomationSettings() }
+            }
         }
         add(L("Open at Login", "Beim Anmelden öffnen"), on: SMAppService.mainApp.status == .enabled) { [weak self] in
             self?.setLoginItem(SMAppService.mainApp.status != .enabled)
@@ -1645,9 +2362,10 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.statusItem = nil
         }
         menu.addItem(.separator())
-        add(L("Check for Updates…", "Nach Updates suchen …")) {
-            NSWorkspace.shared.open(repoURL.appendingPathComponent("releases/latest"))
-        }
+        add(L("Check for Updates…", "Nach Updates suchen …"), openLatest)
+        add(L("Tell Me About New Versions", "Bei neuer Version Bescheid sagen"), on: tellsNews) { [weak self] in
+            self?.setTellsNews(self?.tellsNews == false)
+        }.toolTip = L("Asks GitHub once a day for the latest version number.", "Fragt einmal am Tag bei GitHub nach der neuesten Nummer.")
         add(L("DockTwin on GitHub", "DockTwin auf GitHub")) { NSWorkspace.shared.open(repoURL) }
         menu.addItem(.separator())
         add(L("Quit DockTwin", "DockTwin beenden"), key: "q") { NSApp.terminate(nil) }
@@ -1660,6 +2378,20 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSWorkspace.shared.open(u)
         }
         log("Asked for Accessibility permission")
+    }
+
+    /// Beim Einschalten fragt macOS einmal, ob DockTwin DockDoor steuern darf.
+    func setPreviews(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: "dockDoorPreviews")
+        guard on else { return log("DockDoor previews: off") }
+        previewQueue.async {
+            let answer = DockDoor.permission(ask: true)
+            DispatchQueue.main.async { log("DockDoor previews: \(answer == noErr ? "on" : "waiting for permission (\(answer))")") }
+        }
+    }
+
+    func openAutomationSettings() {
+        if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") { NSWorkspace.shared.open(u) }
     }
 
     func setLoginItem(_ on: Bool) {
@@ -1740,6 +2472,12 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         compactPx = compactScreens.map { Int(ceil(tileSize(for: $0.1) * $0.0.backingScaleFactor)) }.max() ?? 0
         // Nur ein Dock am unteren Rand springt dem Zeiger hinterher.
         let bottomDock = (dockPref("orientation") as? String ?? "bottom") == "bottom"
+        if let home = (screens.first { $0.1 == real } ?? screens.first)?.0 {      // unbekannt: der mit der Menüleiste
+            let length = bottomDock ? home.frame.width : home.visibleFrame.height
+            if length != realLength { realLength = length; kick() }
+        }
+        dockClicks.watch(!paused && windowsHere && screens.count > 1
+            ? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier : nil)
         edge.protect(bottomDock && real != nil && (d.object(forKey: "keepDockInPlace") as? Bool ?? true) ? targets : [])
         if let (s, id) = found {
             if id != displayID { resetInteraction(); kick(); log("Display: \(s.localizedName)") }
@@ -1823,6 +2561,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func refreshSource() {
         refreshPending = false
+        lookForNews()
         if pullID != nil && NSEvent.pressedMouseButtons & 1 == 0 { cancelPull() }   // Loslassen verpasst
         CFPreferencesAppSynchronize(appDomain as CFString)
         let force = UserDefaults.standard.string(forKey: "forceAppearance")      // nur zum Testen: light | dark
@@ -1838,12 +2577,12 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateScreen()
         applyGlassSettings()
         CFPreferencesAppSynchronize("com.apple.dock" as CFString)
-        let tile = tileSize(for: displayID)
+        let tile = tileSize(for: displayID), real = tileSize(for: 0)
         let mag = dockBool("magnification", false)
         let large = CGFloat((dockPref("largesize") as? NSNumber)?.doubleValue ?? Double(tile * 1.6))
         let ah = dockBool("autohide", false)
-        var changed = tile != baseTile || mag != magnifyOn || large != largeSize || ah != autohidePref
-        baseTile = tile; magnifyOn = mag; largeSize = large; autohidePref = ah
+        var changed = tile != baseTile || real != realTile || mag != magnifyOn || large != largeSize || ah != autohidePref
+        baseTile = tile; realTile = real; magnifyOn = mag; largeSize = large; autohidePref = ah
         let sh = dockBool("showhidden", false), ind = dockBool("show-process-indicators", true)
         if sh != showHiddenPref || ind != indicatorsPref { changed = true }
         showHiddenPref = sh; indicatorsPref = ind
@@ -2000,7 +2739,8 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard e.kind != .separator else { return false }
         let scale = screen?.backingScaleFactor ?? 1
         let pxRest = max(1, Int((renderBase * scale).rounded()))
-        let pxBig = max(pxRest, compactPx, Int(ceil(max(largeSize, renderBase) * scale)))
+        // In 16er-Stufen: Beim Aufnehmen einer App ändert sich die Größe mit jedem Bild, neu gezeichnet wird dann selten.
+        let pxBig = max(pxRest, compactPx, 16 * Int(ceil(max(largeSize, renderPeak) * scale / 16)))
         let isCal = e.bundleID == "com.apple.iCal"
         let isCPU = e.bundleID == "com.apple.ActivityMonitor" && e.running && activityIconType == 6
         let sizes = "|\(pxRest)|\(pxBig)|\(colorSpaceTag)|\(isDark)|\(iconTheme)"
@@ -2043,14 +2783,8 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return true
     }
 
-    func runningApp(_ e: Entry) -> NSRunningApplication? {
-        guard e.kind == .app else { return nil }
-        if let b = e.bundleID, let a = NSRunningApplication.runningApplications(withBundleIdentifier: b).first { return a }
-        guard let u = e.url else { return nil }
-        return NSWorkspace.shared.runningApplications.first {
-            $0.bundleURL?.standardizedFileURL.path == u.standardizedFileURL.path
-        }
-    }
+    var find = findApp                    // ersetzbar für die Prüfungen
+    func runningApp(_ e: Entry) -> NSRunningApplication? { e.kind == .app ? find(e.bundleID, e.url) : nil }
 
     // MARK: Animation
 
@@ -2063,6 +2797,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func idleCheck() {
         compactTick()
+        previewTick()
         guard link?.isPaused == true, slabRect.width > 0 else { return }
         let m = NSEvent.mouseLocation
         if fullyHidden {
@@ -2078,9 +2813,9 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let s = screen, slabRect.height > 0 else { return }
         let fs = fullDisplays.contains(displayID)
         let sinceDrag = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDragged)
-        keeper.tick(windows, displayID: displayID, screen: s, reserved: bottomGap + restSlabH + windowMargin,
+        keeper.tick(windows, displayID: displayID, screen: s, reserved: reservedBelow,
                     dragged: draggedWindow(windows, pointer: CGEvent(source: nil)?.location, sinceDrag: sinceDrag),
-                    fix: !fs && !autohidePref && UserDefaults.standard.object(forKey: "keepWindowsClear") as? Bool ?? true)
+                    fix: !fs && keepsClear)
         if fs != fullscreenOnScreen {
             fullscreenOnScreen = fs
             if fs && !hovering && pressedID == nil && !menuOpen && dragPoint == nil {
@@ -2099,7 +2834,8 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func inZone(_ m: NSPoint) -> Bool {
         guard let sf = screen?.frame else { return false }
-        guard m.x >= slabRect.minX, m.x <= slabRect.maxX, m.y >= sf.minY - 1 else { return false }
+        // Vergrößert reicht das Glas über die Bildschirmränder hinaus. Dort steht der Zeiger schon auf dem Nachbarn.
+        guard m.x >= max(slabRect.minX, sf.minX), m.x <= slabRect.maxX, m.x < sf.maxX, m.y >= sf.minY - 1 else { return false }
         let top = hovering ? max(slabRect.maxY, iconBaseY + maxSizeNow + 4) : slabRect.maxY
         return m.y <= top
     }
@@ -2137,10 +2873,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         reveal += (revealTarget - reveal) * (1 - exp(-dt / 0.07))
         if abs(revealTarget - reveal) < 0.004 { reveal = revealTarget }
 
-        let tp: CGFloat = (hovering && magnifyOn) ? 1 : 0
-        let tau: CGFloat = tp > p ? 0.06 : 0.09
-        p += (tp - p) * (1 - exp(-dt / tau))
-        if abs(tp - p) < 0.003 { p = tp }
+        grow(dt)
 
         var animating = false
         for e in entries where e.presence != e.target {
@@ -2192,23 +2925,24 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !expanded && !animating && !flashing && !waitingToHide { l.isPaused = true }
     }
 
-    func slot(_ e: Entry, _ size: CGFloat) -> CGFloat { e.kind == .separator ? sepSlotK * renderBase : size + iconGapK * renderBase }
+    /// Lässt die Vergrößerung gleichmäßig weiterlaufen. Sanft beginnen und enden lässt sie erst `layoutAndDraw`.
+    func grow(_ dt: CGFloat) {
+        p = hovering && magnifyOn ? min(1, p + dt / magnifyTime) : max(0, p - dt / magnifyTime)
+    }
 
     func layoutAndDraw(expanded: Bool, now: CFTimeInterval) {
         guard let scr = screen else { return }
         let sf = scr.frame
-        let n = entries.count
 
         // Symbolgröße ggf. verkleinern, damit alles passt (wie das echte Dock)
-        var base = baseTile
         let iconCount = entries.filter { $0.kind != .separator }.reduce(CGFloat(0)) { $0 + $1.presence }
         let sepCount = entries.filter { $0.kind == .separator }.reduce(CGFloat(0)) { $0 + $1.presence }
-        let avail = sf.width * 0.96 - 13                  // so breit wird das echte Dock höchstens (gemessen)
         let units = 2 * endPadK + iconCount * (1 + iconGapK) + sepCount * sepSlotK
-        if iconCount > 0, units * base > avail { base = max(16, avail / units) }
-        let large = magnifyOn ? max(base, largeSize) : base
-        if abs(base - renderBase) > 0.01 {                // Ruhegröße geändert → Symbole passend neu zeichnen
-            renderBase = base
+        let base = fittingTile(baseTile, length: sf.width, units: units)
+        let real = fittingTile(realTile, length: realLength, units: units)
+        let large = magnifyOn ? magnifiedTile(base, large: largeSize, real: real) : base
+        if abs(base - renderBase) > 0.01 || abs(large - renderPeak) > 0.01 {      // Größe geändert → Symbole passend neu zeichnen
+            renderBase = base; renderPeak = large
             for e in entries { _ = renderIcon(e); updateBadge(e) }
         }
         let iconGap = iconGapK * base, endPad = endPadK * base
@@ -2220,62 +2954,24 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let slabY = sf.minY + bottomGap - hideDY
         iconBaseY = slabY + iconLift
 
-        // Breiten in Ruhe und vergrößert
-        var u = [CGFloat](repeating: 0, count: n)
-        var w = u, sizes = u
-        for i in 0..<n { u[i] = slot(entries[i], base) * entries[i].presence }
-        let U = 2 * endPad + u.reduce(0, +)
+        // Der Punkt unter dem Zeiger bleibt, wo er ist, alles andere rückt von ihm weg, auch über den Bildschirmrand hinaus.
+        // Ganz außen zählt der Rand der Symbolreihe: So endet das Glas dort, wo es auch in Ruhe endet.
+        let slots = entries.map { ($0.kind == .separator ? sepSlotK * base : base + iconGap) * $0.presence }
+        let U = 2 * endPad + slots.reduce(0, +)
         let U0 = round(sf.midX - U / 2)
-        let R = magnifySlots * (base + iconGap)
-        var acc = U0 + endPad
-        for i in 0..<n {
-            let e = entries[i]
-            let c = acc + u[i] / 2
-            acc += u[i]
-            var s = base
-            if e.kind != .separator && p > 0.0005 && large > base {
-                let d = abs(hoverX - c) / R
-                if d < 1 { s = base + (large - base) * (cos(.pi * d) + 1) / 2 * p }
-            }
-            sizes[i] = s
-            w[i] = slot(e, s) * e.presence
-        }
-        var W = 2 * endPad + w.reduce(0, +)
-        if W > sf.width - 8, W > U {                      // vergrößert breiter als der Bildschirm: weniger vergrößern
-            let k = max(0, (sf.width - 8 - U) / (W - U))
-            for i in 0..<n {
-                sizes[i] = base + (sizes[i] - base) * k
-                w[i] = slot(entries[i], sizes[i]) * entries[i].presence
-            }
-            W = 2 * endPad + w.reduce(0, +)
-        }
-
-        // Verankerung: der Punkt unter dem Zeiger bleibt unter dem Zeiger
-        var M0 = U0 - (W - U) / 2
-        if p > 0.0005 {
-            if hoverX <= U0 + endPad { M0 = U0 }
-            else if hoverX >= U0 + U - endPad { M0 = U0 + U - W }
-            else {
-                var L = U0 + endPad, Lm = endPad
-                for i in 0..<n {
-                    if hoverX < L + u[i] || i == n - 1 {
-                        let phi = u[i] > 0 ? min(1, max(0, (hoverX - L) / u[i])) : 0
-                        M0 = hoverX - (Lm + phi * w[i])
-                        break
-                    }
-                    L += u[i]; Lm += w[i]
-                }
-            }
-        }
-        M0 = min(max(M0, sf.minX + 2), sf.maxX - 2 - W)
+        let first = U0 + endPad, last = U0 + U - endPad
+        let pivot = min(max(hoverX, first), last)
+        let growth = (large - base) * (1 - cos(.pi * p)) / 2
+        func moved(_ x: CGFloat) -> CGFloat { x + growth * edgeShift((x - pivot) / (base + iconGap)) }
+        let M0 = moved(first) - endPad, W = moved(last) + endPad - M0
         slabRect = NSRect(x: round(M0), y: slabY, width: round(W), height: slabH)
-        maxSizeNow = sizes.max() ?? base
+        maxSizeNow = base
 
         // Fenster: in Ruhe genau das Glas, sonst ein Streifen mit Platz nach oben
-        let headroom = max(large - base, base * 0.6) + labelSpace
+        let headroom = large - base + base * 0.6 + labelSpace          // auch das vergrößerte Symbol hüpft
         let target = expanded
             ? NSRect(x: sf.minX, y: sf.minY, width: sf.width, height: bottomGap + slabH + headroom)
-            : slabRect
+            : slabRect.intersection(sf)
         if panel.frame != target { panel.setFrame(target, display: false) }
         let ox = target.minX, oy = target.minY
 
@@ -2287,17 +2983,18 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let pointer = dragPoint ?? NSEvent.mouseLocation
         var hovered: Entry?
-        var x = M0 + endPad
-        for i in 0..<n {
-            let e = entries[i]
-            let s = sizes[i]
-            e.size = s; e.slotX = x; e.slotW = w[i]
-            let cx = x + w[i] / 2
+        var rest = first
+        for (e, slot) in zip(entries, slots) {
+            let x = moved(rest), w = moved(rest + slot) - x
+            rest += slot
+            e.slotX = x; e.slotW = w
+            let cx = x + w / 2
             if e.kind == .separator {
                 e.line.frame = CGRect(x: round(cx) - ox, y: slabY + round(base * 0.18) - oy, width: 1, height: slabH - 2 * round(base * 0.18))
                 e.line.opacity = Float(e.presence)
             } else {
-                let ps = s * e.presence
+                let ps = max(0, w - iconGap * e.presence)
+                maxSizeNow = max(maxSizeNow, ps)
                 var by: CGFloat = 0
                 if let b = e.bounceStart {
                     let ph = CGFloat((now - b).truncatingRemainder(dividingBy: bouncePeriod) / bouncePeriod)
@@ -2335,9 +3032,8 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     e.badgeBG.isHidden = true
                 }
                 if (hovering || dragPoint != nil) && !menuOpen && e.target > 0 &&
-                    pointer.x >= x && pointer.x < x + w[i] { hovered = e }
+                    pointer.x >= x && pointer.x < x + w { hovered = e }
             }
-            x += w[i]
         }
         if let h = hovered, expanded, pullID == nil { showLabel(h, ox: ox, oy: oy, sf: sf) } else { labelBG.isHidden = true }
         CATransaction.commit()
@@ -2377,6 +3073,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cancelPull()
         pressPoint = panel.convertPoint(toScreen: ev.locationInWindow)
         pressedID = entry(at: pressPoint)?.id
+        dismissPreview(pressedID.map { "\(displayID)-\($0)" })
         // gedrückt halten öffnet das Menü – wie im echten Dock (und praktisch beim Tippen)
         holdTimer?.invalidate()
         heldOpened = false
@@ -2406,7 +3103,8 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func pullRemoves(_ pt: NSPoint) -> Bool {
         if entry(at: pt)?.kind == .trash { return true }
         guard let sf = screen?.frame else { return false }
-        return pt.y > slabRect.maxY + renderBase * 0.8 || pt.x < sf.minX || pt.x > sf.maxX
+        let top = max(slabRect.maxY, iconBaseY + renderPeak)            // so hoch reicht ein ganz vergrößertes Symbol
+        return pt.y > top + renderBase * 0.8 || pt.x < sf.minX || pt.x > sf.maxX
     }
 
     func mouseDragged(_ ev: NSEvent) {
@@ -2481,10 +3179,11 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pressedID = nil
         kick()
         guard let id = id, let e = entry(at: pt), e.id == id else { return }
-        activate(e, mods: ev.modifierFlags)
+        activate(e, mods: ev.modifierFlags, on: displayID)
     }
 
-    func activate(_ e: Entry, mods: NSEvent.ModifierFlags = []) {
+    /// `id`: der Bildschirm, auf dem geklickt wurde.
+    func activate(_ e: Entry, mods: NSEvent.ModifierFlags = [], on id: UInt32) {
         e.flashUntil = CACurrentMediaTime() + 0.18
         kick()
         // Cmd-Klick: im Finder zeigen (wie im echten Dock)
@@ -2493,8 +3192,10 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         switch e.kind {
-        case .folder, .file:
-            if let u = e.url { NSWorkspace.shared.open(u) }   // kein Stapel-Popup auf dem anderen Bildschirm
+        case .folder:
+            if let u = e.url { unfold(u, of: e, on: id) }
+        case .file:
+            if let u = e.url { NSWorkspace.shared.open(u) }
         case .trash:
             if !axPress(e.ax) { NSWorkspace.shared.open(trashURL) }
         case .minimized:
@@ -2502,6 +3203,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .app:
             let target = runningApp(e)
             let wasRunning = target != nil
+            clickedOn[e.id] = id
             if mods.contains(.option) {
                 let front = NSWorkspace.shared.frontmostApplication
                 if mods.contains(.command) {
@@ -2516,26 +3218,131 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     front?.hide()                          // Wahl-Klick: bisherige App ausblenden
                 }
             }
-            if !axPress(e.ax), let u = e.url {
+            focusHere(e, on: id) {
+                guard !axPress(e.ax), let u = e.url else { return }
                 let cfg = NSWorkspace.OpenConfiguration()
                 cfg.activates = true
                 NSWorkspace.shared.openApplication(at: u, configuration: cfg) { _, err in
                     if let err = err { log("Launch failed \(u.lastPathComponent): \(err.localizedDescription)") }
                 }
             }
-            if !wasRunning && launchAnimPref { e.bounceStart = CACurrentMediaTime(); e.bounceEnd = nil }
+            if !wasRunning {
+                openHere(e, on: id)
+                if launchAnimPref { e.bounceStart = CACurrentMediaTime(); e.bounceEnd = nil }
+            }
         case .separator:
             break
+        }
+    }
+
+    /// Schalter „Fenster dort, wo du klickst“.
+    var windowsHere: Bool { UserDefaults.standard.object(forKey: "windowsHere") as? Bool ?? true }
+
+    /// Bei gezielter Aktivierung darf kein zweiter Klick aufs echte Dock folgen.
+    /// Die App wird neben der Oberfläche gefragt: Hängt sie, hängt das Dock nicht mit.
+    var activateOne = activateSingleWindow
+    func focusHere(_ e: Entry, on id: UInt32, then press: @escaping () -> Void) {
+        guard windowsHere, let app = runningApp(e) else { return press() }
+        let all = displays()
+        clickQueue.async { [windowsOf, activateOne, focus] in
+            let target = windowToFocus(windowsOf(app), on: id, displays: all)
+            guard !app.isTerminated else { return }
+            if let w = target {
+                let activated = activateOne(app, w)
+                focus(w)
+                if activated { return }
+            }
+            DispatchQueue.main.async(execute: press)
+        }
+    }
+
+    var clickedOn: [String: UInt32] = [:]        // auf welchem Bildschirm eine App zuletzt angeklickt wurde
+
+    /// Startet der Klick eine App, kommt ihr erstes Fenster auf diesen Bildschirm, meist schon beim Aufklappen.
+    /// Öffnet sie mehrere zugleich, stellt sie frühere Fenster wieder her: Die bleiben, wo sie waren.
+    func openHere(_ e: Entry, on id: UInt32) {
+        guard windowsHere else { return }
+        let name = e.id, bundleID = e.bundleID, url = e.url, start = CACurrentMediaTime()
+        DispatchQueue.global(qos: .userInteractive).async { [self, find, windowsOf] in      // ohne `e`: Das ändert sich gerade
+            var app: NSRunningApplication?, open: [AppWindow] = []
+            /// Fragt nach den Fenstern, die umziehen dürfen. In einer trägen Antwort kann eins fehlen: Sie zählt nicht.
+            func look() {
+                if app?.isTerminated != false { app = find(bundleID, url) }      // manche Apps starten sich selbst neu
+                let asked = CACurrentMediaTime()
+                open = app.map(windowsOf)?.filter { !$0.dialog && !$0.minimized && !$0.fullScreen } ?? []
+                if CACurrentMediaTime() - asked > 0.25 { open = [] }
+            }
+            while open.isEmpty {
+                let age = CACurrentMediaTime() - start
+                guard age < 20 else { return }
+                usleep(age < 5 ? 10_000 : 50_000)
+                look()
+            }
+            guard open.count == 1 else { return }
+            for ms in [0, 60, 120, 250] as [UInt32] {      // manche Apps legen es kurz danach an seine alte Stelle zurück
+                if ms > 0 { usleep(ms * 1000); look() }
+                guard open.count == 1, let w = open.first else { continue }
+                DispatchQueue.main.async { [self] in
+                    guard clickedOn[name] == id, !mouseHeld(),
+                          displayHolding(w.frame, in: displays()) != id else { return }
+                    move([w], to: id)
+                }
+            }
         }
     }
 
     func restoreMinimized(_ e: Entry) {
         guard let owner = e.owner,
               let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL == owner }) else { return }
-        for (t, w, mini) in windowsOf(app) where mini && t == e.title {
-            raise(w, app: app, minimized: true, dockItem: nil)
-            return
+        if let w = windowsOf(app).first(where: { $0.minimized && $0.title == e.title }) { raise(w, of: app) }
+    }
+
+    // MARK: Ordner aufklappen
+
+    // Ersetzbar, damit in den Prüfungen kein Menü aufgeht.
+    var popUp: (NSMenu, NSPoint) -> Void = { $0.popUp(positioning: nil, at: $1, in: nil) }
+    var readFolder = folderList
+
+    /// Wo ein Symbol auf diesem Bildschirm liegt. nil, wenn sein Dock gerade ausgeblendet ist oder es dort nicht steht.
+    func place(of e: Entry, on id: UInt32) -> (icon: NSRect, side: Int, dock: CompactPanel?)? {
+        if let win = compactPanels[id] {
+            let button = win.contentView?.subviews.lazy.compactMap { $0 as? MirrorButton }.first { $0.entry === e }
+            guard !win.ignoresMouseEvents, let b = button else { return nil }
+            return (win.convertToScreen(b.convert(b.bounds, to: nil)), win.side, win)
         }
+        return id == displayID && revealTarget == 1 && e.target > 0 ? (e.iconRect, 0, nil) : nil
+    }
+
+    /// Klappt einen Ordner neben seinem Symbol auf. Geht das nicht, öffnet ihn der Finder.
+    /// Kommt die Liste erst nach, erscheint sie nur, wenn inzwischen nichts anderes angeklickt oder getippt wurde.
+    func unfold(_ dir: URL, of e: Entry, on id: UInt32) {
+        let order = folderOrder(dir), touches = self.touches, start = CACurrentMediaTime()
+        readAside({ [readFolder] in readFolder(dir, order) }) { [weak self] items, late in
+            guard let self = self else { return }
+            let age = CACurrentMediaTime() - start, otherMenu = RunLoop.main.currentMode == .eventTracking
+            if late && (self.touches != touches || otherMenu || !stillWanted(after: age, click: sinceClick(), key: sinceKey())) { return }
+            guard let items = items, let (icon, side, dock) = self.place(of: e, on: id) else { NSWorkspace.shared.open(dir); return }
+            let menu = FolderMenu(dir, order: order, above: menuLimit(side: side, icon: icon), read: self.readFolder) { [weak self] u, show in
+                self?.openItem(u, inFinder: show, on: id)
+            }
+            menu.fill(items)
+            let busy = dock?.busy
+            if let d = dock { d.busy = true } else { self.menuOpen = true }
+            self.popUp(menu, menuCorner(side: side, icon: icon, menu: menu.size))
+            if let d = dock { d.busy = busy! } else { self.menuOpen = false; self.kick() }
+        }
+    }
+
+    /// Öffnet einen Eintrag aus einem Ordner. Für eine App zählt das wie ein Klick auf sie im Dock.
+    func openItem(_ u: URL, inFinder: Bool, on id: UInt32) {
+        if inFinder { NSWorkspace.shared.activateFileViewerSelecting([u]); return }
+        guard u.pathExtension == "app" else { NSWorkspace.shared.open(u); return }
+        let bid = bundleID(for: u), same = entries.filter { $0.kind == .app && bid != nil && $0.bundleID == bid }
+        let path = u.resolvingSymlinksInPath().path
+        if let e = same.first(where: { $0.url?.resolvingSymlinksInPath().path == path }) { return activate(e, on: id) }
+        // Steht eine andere Fassung mit derselben Kennung im Dock, zählt nur der Pfad. Sonst ginge jene auf.
+        let name = same.isEmpty ? bid : nil
+        activate(Entry(Spec(id: "app:" + (name ?? u.path), kind: .app, url: u, bundleID: name, title: "", running: false, badge: nil)), on: id)
     }
 
     // MARK: Menü (Rechtsklick / lang drücken)
@@ -2545,45 +3352,62 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         showMenu(e)
     }
 
-    func windowsOf(_ app: NSRunningApplication) -> [(String, AXUIElement, Bool)] {
-        guard AXIsProcessTrusted() else { return [] }
-        let ax = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(ax, 0.3)
-        guard let wins = axCopy(ax, kAXWindowsAttribute) as? [AXUIElement] else { return [] }
-        var out: [(String, AXUIElement, Bool)] = []
-        for w in wins {
-            let sub = axCopy(w, kAXSubroleAttribute) as? String ?? ""
-            guard sub == kAXStandardWindowSubrole || sub == kAXDialogSubrole,
-                  let t = axCopy(w, kAXTitleAttribute) as? String, !t.isEmpty else { continue }
-            let mini = (axCopy(w, kAXMinimizedAttribute) as? NSNumber)?.boolValue ?? false
-            out.append((t, w, mini))
-        }
-        return out
-    }
-
-    // Ersetzbar, damit die Prüfungen keine echten Apps anfassen.
+    // Ersetzbar, damit die Prüfungen keine echten Fenster anfassen.
+    var windowsOf = appWindows
+    var displays = activeDisplays
+    var place = placeWindows
+    var focus: (AppWindow) -> Void = { $0.raise() }
     var press = axPress, reopen = openApp
 
-    /// Holt ein gewähltes Fenster samt App nach vorn, am liebsten mit einem Druck aufs echte Dock: Dabei behält es den
-    /// Fokus. Über openApplication bekommt ihn sonst oft das zuletzt benutzte Fenster auf einem anderen Bildschirm.
-    func raise(_ win: AXUIElement, app: NSRunningApplication, minimized: Bool, dockItem: AXUIElement?) {
-        if minimized { AXUIElementSetAttributeValue(win, kAXMinimizedAttribute as CFString, kCFBooleanFalse) }
-        AXUIElementSetAttributeValue(win, kAXMainAttribute as CFString, kCFBooleanTrue)
-        AXUIElementPerformAction(win, kAXRaiseAction as CFString)
+    func raise(_ w: AppWindow, of app: NSRunningApplication, dockItem: AXUIElement? = nil) {
+        clickQueue.async { [weak self, focus] in
+            focus(w)
+            DispatchQueue.main.async { self?.show(app, dockItem) }
+        }
+    }
+
+    /// Holt die App nach vorn, am liebsten mit einem Druck aufs echte Dock: Dabei behält das gewählte Fenster den Fokus.
+    /// Über openApplication bekommt ihn sonst oft das zuletzt benutzte Fenster auf einem anderen Bildschirm.
+    /// Hat sich die App inzwischen beendet, bleibt sie zu.
+    func show(_ app: NSRunningApplication, _ dockItem: AXUIElement?) {
+        guard !app.isTerminated else { return }
         if !press(dockItem) { reopen(app) }
     }
 
-    func buildMenu(for e: Entry) -> NSMenu? {
-        let menu = NSMenu()
+    /// Freie Fläche eines Bildschirms: ohne Menüleiste, echtes Dock und unsere Kopie (oben-links-Koordinaten).
+    func freeArea(_ id: UInt32) -> CGRect? {
+        guard let bounds = displays().first(where: { $0.id == id })?.bounds else { return nil }
+        guard let v = NSScreen.screens.first(where: { displayID(of: $0) == id })?.visibleFrame else { return bounds }
+        var r = CGRect(x: v.minX, y: CGDisplayBounds(CGMainDisplayID()).height - v.maxY, width: v.width, height: v.height)
+        if screen != nil && id == displayID && keepsClear { r.size.height = min(r.height, bounds.maxY - reservedBelow - r.minY) }
+        return r
+    }
+
+    /// Stellt Fenster auf diesen Bildschirm. Das vorderste kommt zuletzt und bleibt so vorn.
+    func move(_ windows: [AppWindow], to id: UInt32, then done: @escaping () -> Void = {}) {
+        guard let area = freeArea(id) else { return }
+        place(windows.reversed().map { w in
+            (w, carried(w.frame, from: displayHolding(w.frame, in: displays()).flatMap(freeArea) ?? area, to: area))
+        }, area, done)
+    }
+
+    /// Holt Fenster von anderen Bildschirmen hierher, danach kommt die App nach vorn.
+    func bring(_ windows: [AppWindow], of app: NSRunningApplication, dockItem: AXUIElement?, to id: UInt32) {
+        move(windows, to: id) { [weak self] in self?.show(app, dockItem) }
+    }
+
+    /// `id`: der Bildschirm, auf dem das Menü erscheint.
+    func buildMenu(for e: Entry, on id: UInt32, above: CGFloat? = nil) -> NSMenu? {
+        let menu = DockMenu(above: above)
         menu.autoenablesItems = false
         menuActions.removeAll()
         @discardableResult
-        func add(_ title: String, _ f: @escaping () -> Void) -> NSMenuItem {
+        func add(_ title: String, to target: NSMenu? = nil, _ f: @escaping () -> Void) -> NSMenuItem {
             let a = MenuAction(f)
             menuActions.append(a)
             let it = NSMenuItem(title: title, action: #selector(MenuAction.run), keyEquivalent: "")
             it.target = a
-            menu.addItem(it)
+            (target ?? menu).addItem(it)
             return it
         }
         switch e.kind {
@@ -2596,18 +3420,37 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 add(L("Empty Trash", "Papierkorb entleeren")) { [weak self] in self?.emptyTrashFromMenu(e) }.isEnabled = trashIsFull()
             }
         case .minimized:
-            add(L("Open", "Öffnen")) { [weak self] in self?.activate(e) }
+            add(L("Open", "Öffnen")) { [weak self] in self?.activate(e, on: id) }
         case .folder, .file:
             guard let u = e.url else { return nil }
             add(L("Open", "Öffnen")) { NSWorkspace.shared.open(u) }
             add(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([u]) }
         case .app:
             if let app = runningApp(e) {
-                let wins = windowsOf(app)
-                for (title, win, mini) in wins {
-                    add(title) { [weak self] in self?.raise(win, app: app, minimized: mini, dockItem: e.ax) }
+                let wins = windowsOf(app).filter { !$0.title.isEmpty }, all = displays()
+                let home = wins.map { displayHolding($0.frame, in: all) }
+                let away = zip(wins, home).filter { $1 != id }.map { $0.0 }
+                // Liegen alle Fenster hier, reicht die Liste. Sonst steht über jeder Gruppe, wo sie liegt.
+                for d in [id] + all.map({ $0.id }).filter({ $0 != id }) + [nil] {
+                    let group = zip(wins, home).filter { $1 == d }.map { $0.0 }
+                    if !away.isEmpty && !group.isEmpty { menu.addItem(.sectionHeader(title: d == id ? L("On This Display", "Auf diesem Bildschirm") : placeName(d))) }
+                    for w in group { add(w.title) { [weak self] in self?.raise(w, of: app, dockItem: e.ax) } }
                 }
                 if !wins.isEmpty { menu.addItem(.separator()) }
+                let movable = away.filter { !$0.fullScreen }, open = movable.filter { !$0.minimized }
+                if !movable.isEmpty {
+                    let bring = add(L("Bring Here", "Hierher holen")) { [weak self] in self?.bring(movable, of: app, dockItem: e.ax, to: id) }
+                    if movable.count > 1 {
+                        let sub = DockMenu(above: above)
+                        for w in movable { add(w.title, to: sub) { [weak self] in self?.bring([w], of: app, dockItem: e.ax, to: id) } }
+                        if open.count > 1 {
+                            sub.addItem(.separator())
+                            add(L("All Open Windows", "Alle offenen Fenster"), to: sub) { [weak self] in self?.bring(open, of: app, dockItem: e.ax, to: id) }
+                        }
+                        bring.submenu = sub
+                    }
+                    menu.addItem(.separator())
+                }
                 if let u = e.url { add(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([u]) } }
                 menu.addItem(.separator())
                 if app.isHidden { add(L("Show", "Einblenden")) { _ = app.unhide() } }
@@ -2618,7 +3461,7 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 force.keyEquivalentModifierMask = [.option]
                 force.isAlternate = true
             } else {
-                add(L("Open", "Öffnen")) { [weak self] in self?.activate(e) }
+                add(L("Open", "Öffnen")) { [weak self] in self?.activate(e, on: id) }
                 if let u = e.url { add(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([u]) } }
             }
         }
@@ -2631,21 +3474,33 @@ final class DockController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return menu
     }
 
+    /// Überschrift im Menü: wo die Fenster darunter liegen.
+    func placeName(_ id: UInt32?) -> String {
+        guard let id = id else { return L("Outside All Displays", "Außerhalb der Bildschirme") }
+        guard let name = NSScreen.screens.first(where: { displayID(of: $0) == id })?.localizedName else { return L("On Another Display", "Auf einem anderen Bildschirm") }
+        return L("On “\(name)”", "Auf „\(name)“")
+    }
+
     /// Menü neben einem Symbol in einem kompakten Dock.
-    func showMenu(_ e: Entry, beside button: NSView, side: Int) {
-        guard let menu = buildMenu(for: e), let win = button.window else { return }
+    func showMenu(_ e: Entry, beside button: NSView, side: Int, on id: UInt32) {
+        guard let win = button.window else { return }
         let icon = win.convertToScreen(button.convert(button.bounds, to: nil))
-        menu.popUp(positioning: nil, at: menuCorner(side: side, icon: icon, menu: visibleSize(menu)), in: nil)
+        showMenu(e, icon: icon, side: side, on: id)
+    }
+
+    private func showMenu(_ e: Entry, icon: NSRect, side: Int, on id: UInt32) {
+        guard let menu = buildMenu(for: e, on: id, above: menuLimit(side: side, icon: icon)) else { return }
+        popUp(menu, menuCorner(side: side, icon: icon, menu: visibleSize(menu)))
     }
 
     func showMenu(_ e: Entry) {
-        guard let menu = buildMenu(for: e) else { return }
+        guard e.kind != .separator else { return }
+        dismissPreview("\(displayID)-\(e.id)")
         menuOpen = true
         hovering = true
         layoutAndDraw(expanded: true, now: CACurrentMediaTime())
-        let f = panel.frame
-        let pt = NSPoint(x: e.iconRect.midX - f.minX, y: e.iconRect.maxY + 4 - f.minY)
-        menu.popUp(positioning: nil, at: pt, in: root)
+        link?.isPaused = true       // Sonst wächst das Symbol während der Menüauswahl unter das Menü.
+        showMenu(e, icon: e.iconRect, side: 0, on: displayID)
         menuOpen = false
         kick()
     }

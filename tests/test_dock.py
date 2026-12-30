@@ -149,7 +149,7 @@ assert(!w.contains(10) && w.contains(300))
     def test_tiled_windows_are_kept_clear(self):
         keeper = SOURCE[SOURCE.index("final class WindowKeeper {"):SOURCE.index("    func fix(pid:")]
         run_swift("import AppKit", line("struct SeenWindow {"), line("func coversDisplay("), extract("func tiledToBottom("),
-                  extract("struct PlacedWindows {"), keeper.replace("AXIsProcessTrusted()", "true"), """
+                  extract("struct PlacedWindows {"), line("var mouseHeld: "), keeper.replace("AXIsProcessTrusted()", "true"), """
     var calls = 0, answers = true                                // no real window is touched
     func fix(pid: pid_t, bounds: CGRect, topY: CGFloat, limit: CGFloat, displayBottom: CGFloat) -> Bool { calls += 1; return answers }
 }
@@ -242,8 +242,35 @@ assert(at(-900, -124 + edgeStop, 0) && !at(-900, -110, 0))   // bottom: the edge
 assert(at(1279, 400, 2, of: mac) && at(0, 400, 1, of: mac))
 """)
 
+    def test_hover_rest(self):
+        run_swift(line("func fourCC("), extract("struct HoverRest {"), """
+assert(fourCC("DKDR") == 0x444B4452)
+var r = HoverRest()
+func t(_ key: String?, _ now: Double, _ delay: Double = 0.2) -> Bool { r.update(key, at: now, after: delay) }
+assert(!t("a", 0) && !t("a", 0.1) && t("a", 0.2))          // resting long enough: once
+assert(!t("a", 0.3) && !t("a", 9))                         // and not again
+assert(!t("b", 9.1) && !t("c", 9.2) && !t("c", 9.3) && t("c", 9.4))     // passing over b shows nothing
+assert(!t(nil, 9.5) && !t(nil, 20))                        // beside the icons
+assert(!t("c", 20.1) && t("c", 20.3))                      // came back
+assert(t("d", 21, 0))                                      // no waiting time set in DockDoor
+// Clicked, menu opened or a file dragged over it: nothing until the pointer leaves the icon.
+assert(!t("e", 30))
+r.skip("e")
+assert(!t("e", 30.2) && !t("e", 40))
+assert(!t(nil, 41) && !t("e", 42) && t("e", 42.2))
+// The click can be over before the first look at the pointer.
+r.skip("f")
+assert(!t("f", 50) && !t("f", 51))
+// The waiting time is looked up once per icon, however long the pointer rests there. Without DockDoor it never ends.
+var asked = 0
+func never() -> Double { asked += 1; return .infinity }
+_ = r.update(nil, at: 60, after: never())
+for i in 0..<50 { assert(!r.update("f", at: 61 + Double(i) / 10, after: never())) }
+assert(asked == 1)
+""")
+
     def test_menu_corner(self):
-        run_swift(line("let menuGap:"), line("let menuInset:"), extract("func menuCorner("), """
+        run_swift(line("let menuGap:"), line("let menuInset:"), extract("func menuCorner("), extract("func menuLimit("), """
 let icon = CGRect(x: 100, y: 200, width: 50, height: 50), menu = CGSize(width: 160, height: 300)
 // Where the menu ends up on the screen: macOS starts it a little above the given point.
 func shown(_ side: Int) -> CGRect {
@@ -251,8 +278,21 @@ func shown(_ side: Int) -> CGRect {
     return CGRect(x: p.x, y: p.y + menuInset - menu.height, width: menu.width, height: menu.height)
 }
 assert(shown(0).minY == icon.maxY + menuGap && shown(0).minX == icon.midX)
+let big = CGRect(x: -1600, y: -1080, width: 144, height: 144)
+assert(menuLimit(side: 0, icon: big) == -932)
+assert(menuLimit(side: 1, icon: big) == nil && menuLimit(side: 2, icon: big) == nil)
 assert(shown(1).minX == icon.maxX + menuGap && shown(1).midY == icon.midY)
 assert(shown(2).maxX == icon.minX - menuGap && shown(2).midY == icon.midY)
+""")
+
+    def test_late_folder_lists(self):
+        run_swift(extract("func stillWanted("), """
+assert(stillWanted(after: 5, click: 5.1, key: 900))       // nothing happened since the click that asked for the list
+// A click just now may have answered the question macOS asks. An earlier one was for something else.
+assert(stillWanted(after: 5, click: 0.2, key: 900))
+assert(!stillWanted(after: 5, click: 3, key: 900))
+assert(!stillWanted(after: 5, click: 5.1, key: 0.2))
+assert(!stillWanted(after: 31, click: 40, key: 900))
 """)
 
     def test_compact_layout(self):
@@ -265,6 +305,39 @@ for side in 0...2 { for count in [1, 7, 20, 60, 200] { for tile in [CGFloat(32),
 } } }
 assert(compactLayout(in: f, side: 0, tile: 48, count: 0) == nil)
 assert(compactLayout(in: f, side: 1, tile: 48, count: 3)!.slot == 52)
+""")
+
+    def test_magnification(self):
+        """Compared with the real Dock: 28 apps, two separators and the Trash, measured on a display 1280 pt wide."""
+        run_swift(line("let magnifySlots:"), line("let largestTile:"), extract("func fittingTile("),
+                  extract("func magnifiedTile("), extract("func edgeShift("), """
+func near(_ a: CGFloat, _ b: CGFloat, _ by: CGFloat) -> Bool { abs(a - b) < by }
+// At rest: the chosen size, or as large as fits next to each other.
+let units: CGFloat = 0.21 + 29 * 1.05 + 2 * 0.4725
+assert(fittingTile(64, length: 5000, units: units) == 64)
+assert(near(units * fittingTile(64, length: 1280, units: units), 1216, 0.5))        // width of the real bar
+assert(fittingTile(64, length: 1280, units: 500) == 16)
+// Under the pointer the copy grows by the same factor as the real Dock on its smaller display ...
+let real = fittingTile(64, length: 1280, units: units), here = fittingTile(64, length: 1920, units: units)
+let big = magnifiedTile(here, large: 78, real: real)
+assert(near(big / here, 78 / real, 0.0001) && big > 115)
+assert(magnifiedTile(80, large: 78, real: 64) == 97.5)                              // a size of its own for this display
+// ... never less than the setting says, never beyond what macOS offers, and nothing shrinks.
+assert(magnifiedTile(64, large: 78, real: 64) == 78 && magnifiedTile(real, large: 78, real: here) == 78)
+assert(magnifiedTile(60, large: 100, real: 20) == 128 && magnifiedTile(64, large: 40, real: 64) == 64)
+
+// Left edges of the icons for a pointer at the left end, in the middle, beside a separator and at the right end.
+let slot: CGFloat = 40.5015
+var rest: [CGFloat] = [34.502]
+for i in 0...30 { rest.append(rest[i] + (i == 26 || i == 29 ? 18.226 : slot)) }
+let measured: [(pointer: CGFloat, left: [Int: CGFloat])] = [
+    (34.502, [0: 34.502, 1: 113.156, 2: 181.587, 3: 232.311, 4: 272.813, 30: 1281.302]),
+    (611.774, [0: -41.804, 12: 449.976, 13: 514.472, 14: 591.441, 15: 671.111, 16: 742.988, 17: 798.664, 30: 1281.302]),
+    (1188, [0: -41.804, 25: 970.736, 26: 1014.044, 27: 1039.088, 28: 1107.072, 29: 1185.559, 30: 1221.629]),
+    (1245.499, [0: -41.804, 26: 1011.237, 27: 1029.463, 28: 1073.107, 29: 1134.246, 30: 1166.844, 31: 1245.498])]
+for m in measured { for (i, x) in m.left {
+    assert(near(rest[i] + (80 - slot) * edgeShift((rest[i] - m.pointer) / slot), x, 0.02), "icon \\(i), pointer \\(m.pointer)")
+} }
 """)
 
 
